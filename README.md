@@ -91,6 +91,10 @@ MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直
 
 当前版本聚焦 PC 桌面端，S3 / OSS 同步、移动端和协作编辑尚未启用。设计文档在 [`docs/DESIGN.md`](docs/DESIGN.md)。
 
+## Credits
+
+Sample photograph by Nick Morrison on Unsplash. See [`CREDITS.md`](CREDITS.md) for the full list, including vendored frontend libraries.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
