@@ -19,6 +19,10 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ![Source and rendered split view](docs/screenshots/split.png)
 
+## Download
+
+Windows x64 portable build: [MD Studio v0.1.0](https://github.com/so2bin/mdstudio/releases/tag/v0.1.0). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+
 ## Status
 
 This is the **PC desktop implementation** of the Stitch design draft. The design and architecture notes live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`design/stitch/`](design/stitch/).
