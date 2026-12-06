@@ -1,0 +1,547 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use base64::Engine;
+use serde::Serialize;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+use std::time::UNIX_EPOCH;
+use tauri::{Manager, State};
+
+struct AppState {
+    vault: Mutex<Option<PathBuf>>,
+}
+
+#[derive(Serialize, Clone)]
+struct NoteMeta {
+    path: String,
+    title: String,
+    excerpt: String,
+    tags: Vec<String>,
+    modified: u64,
+    folder: String,
+}
+
+#[derive(Serialize)]
+struct VaultInfo {
+    path: String,
+    name: String,
+    notes: Vec<NoteMeta>,
+}
+
+#[derive(Serialize)]
+struct Backlink {
+    path: String,
+    title: String,
+    excerpt: String,
+}
+
+fn to_slash(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn is_safe_relative(rel: &str) -> bool {
+    let p = Path::new(rel);
+    if p.is_absolute() {
+        return false;
+    }
+    !p.components().any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+}
+
+fn safe_path(vault: &Path, rel: &str) -> Result<PathBuf, String> {
+    if !is_safe_relative(rel) {
+        return Err("Invalid path".into());
+    }
+    let target = vault.join(rel);
+    let canon = target
+        .canonicalize()
+        .map_err(|_| "File does not exist".to_string())?;
+    if !canon.starts_with(vault) {
+        return Err("Path escapes the vault".into());
+    }
+    Ok(canon)
+}
+
+fn safe_target(vault: &Path, rel: &str) -> Result<PathBuf, String> {
+    if !is_safe_relative(rel) {
+        return Err("Invalid path".into());
+    }
+    let target = vault.join(rel);
+    let parent = target.parent().ok_or("Invalid path")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let parent = parent.canonicalize().map_err(|e| e.to_string())?;
+    if !parent.starts_with(vault) {
+        return Err("Path escapes the vault".into());
+    }
+    Ok(parent.join(target.file_name().ok_or("Invalid file name")?))
+}
+
+fn parse_frontmatter(content: &str) -> (Vec<String>, String) {
+    let mut tags = Vec::new();
+    let mut body = content;
+    if content.starts_with("---") {
+        if let Some(end) = content[3..].find("\n---") {
+            let fm = &content[3..3 + end];
+            for line in fm.lines() {
+                let line = line.trim();
+                if let Some(rest) = line.strip_prefix("tags:") {
+                    let rest = rest.trim().trim_start_matches('[').trim_end_matches(']');
+                    for tag in rest.split(',') {
+                        let tag = tag.trim().trim_matches('"').trim_matches('\'').trim_start_matches('#');
+                        if !tag.is_empty() {
+                            tags.push(tag.to_string());
+                        }
+                    }
+                }
+            }
+            body = &content[3 + end + 4..];
+        }
+    }
+    (tags, body.to_string())
+}
+
+fn first_heading(body: &str, fallback: &str) -> String {
+    for line in body.lines() {
+        if let Some(rest) = line.strip_prefix("# ") {
+            let title = rest.trim();
+            if !title.is_empty() {
+                return title.to_string();
+            }
+        }
+    }
+    fallback.to_string()
+}
+
+fn excerpt(body: &str) -> String {
+    for line in body.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with("![") || line.starts_with("```") {
+            continue;
+        }
+        let clean = line
+            .trim_start_matches('>')
+            .trim()
+            .trim_matches('*')
+            .trim_matches('_')
+            .trim_matches('`')
+            .to_string();
+        if !clean.is_empty() {
+            return clean.chars().take(120).collect();
+        }
+    }
+    String::new()
+}
+
+fn note_meta(vault: &Path, path: &Path, content: &str) -> NoteMeta {
+    let rel = path.strip_prefix(vault).unwrap_or(path);
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled");
+    let (tags, body) = parse_frontmatter(content);
+    let title = first_heading(&body, stem);
+    let folder = rel.parent().map(to_slash).unwrap_or_default();
+    let modified = fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    NoteMeta {
+        path: to_slash(rel),
+        title,
+        excerpt: excerpt(&body),
+        tags,
+        modified,
+        folder,
+    }
+}
+
+fn walk_notes(vault: &Path, dir: &Path, out: &mut Vec<NoteMeta>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(ft) = entry.file_type() else { continue };
+        if ft.is_dir() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with('.') || name == "node_modules" || name == "target" {
+                continue;
+            }
+            walk_notes(vault, &path, out);
+        } else if ft.is_file()
+            && path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false)
+        {
+            if let Ok(content) = fs::read_to_string(&path) {
+                out.push(note_meta(vault, &path, &content));
+            }
+        }
+    }
+}
+
+fn vault_info(vault: &Path) -> Result<VaultInfo, String> {
+    let canon = vault.canonicalize().map_err(|e| e.to_string())?;
+    let mut notes = Vec::new();
+    walk_notes(&canon, &canon, &mut notes);
+    notes.sort_by(|a, b| b.modified.cmp(&a.modified));
+    let name = canon
+        .file_name()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Personal")
+        .to_string();
+    Ok(VaultInfo { path: to_slash(&canon), name, notes })
+}
+
+fn write_if_missing(path: &Path, content: &str) {
+    if !path.exists() {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, content.as_bytes());
+    }
+}
+
+fn write_bytes_if_missing(path: &Path, content: &[u8]) {
+    if !path.exists() {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, content);
+    }
+}
+
+fn ensure_sample_vault(vault: &Path) {
+    let _ = fs::create_dir_all(vault);
+    let _ = fs::create_dir_all(vault.join("essays"));
+    let _ = fs::create_dir_all(vault.join("architecture"));
+    let _ = fs::create_dir_all(vault.join("reading-log"));
+    let _ = fs::create_dir_all(vault.join("daily"));
+    let _ = fs::create_dir_all(vault.join("assets"));
+    write_bytes_if_missing(&vault.join("assets/desk.jpg"), include_bytes!("../../ui/assets/desk.jpg"));
+
+    write_if_missing(
+        &vault.join("essays/quiet-web.md"),
+        r#"---
+title: Field notes: the quiet web
+tags: essays, small-web
+date: Dec 6, 2026
+---
+# Field notes: the quiet web
+
+A personal folder of plain-text notes ages better than any hosted workspace. When your essays live as ordinary Markdown files on disk, reading feels unhurried again—free from notification badges, algorithmic feeds, and proprietary lock-in.
+
+```mermaid
+flowchart LR
+  A[Local .md] --> B[Diff Queue]
+  B --> C[S3 Bucket]
+  C --> D((Mobile))
+```
+
+![Morning desk notes drafted offline before syncing the personal vault.](assets/desk.jpg)
+
+## 1. Why plain text endures
+
+A file you can open in ten years is a better archive than a database you rent by the month. Markdown keeps the words portable while leaving room for diagrams, images, and the occasional table.
+
+## 2. Sync without a server
+
+The vault is the source of truth. Sync is a background courtesy: immutable revisions travel to S3 or OSS, and conflicts become visible copies instead of silent overwrites.
+
+```toml
+[vault]
+path = "~/Notes/Personal"
+remote = "s3://quiet-web-vault"
+conflict_policy = "keep-both-with-timestamp"
+```
+
+## 3. Quiet tools
+
+A writing tool should feel like a desk, not a control panel. The best interface is the one that disappears while the sentence is being made.
+"#,
+    );
+
+    write_if_missing(
+        &vault.join("architecture/sync-topology.md"),
+        r#"---
+title: Sync topology & graph notes
+tags: architecture, mermaid
+date: Dec 5, 2026
+---
+# Sync topology & graph notes
+
+Notes stay readable as plain files on disk. When online, only changed SHA-256 chunks replicate to S3.
+
+```mermaid
+sequenceDiagram
+  participant Disk as Local Vault
+  participant S3 as S3 Bucket
+  Disk->>S3: PUT diff/quiet-web.md
+  S3-->>Disk: 200 ETag "9f2a"
+```
+
+Below is the dependency graph for the Markdown parser:
+
+```dot
+digraph Parser {
+  rankdir=LR;
+  node [shape=box, style=rounded];
+  Source -> AST -> Mermaid;
+  AST -> Graphviz;
+  AST -> HTML;
+}
+```
+
+The queue is deliberately boring: one writer per device, content-addressed revisions, and a tombstone that outlives the deleted note.
+"#,
+    );
+
+    write_if_missing(
+        &vault.join("essays/graphviz-for-writers.md"),
+        r##"---
+title: Graphviz for writers
+tags: diagrams, graphviz
+date: Dec 3, 2026
+---
+# Graphviz for writers
+
+Using DOT digraphs to map essay arguments before drafting prose.
+
+```dot
+digraph Essay {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#FEFCF8", color="#C9C6BE"];
+  Claim -> Evidence;
+  Evidence -> Objection;
+  Objection -> Revision;
+  Revision -> Claim;
+}
+```
+
+The graph is not decoration. It is a way to notice which claim is carrying too much weight.
+
+See also [[quiet-web]].
+"##,
+    );
+
+    write_if_missing(
+        &vault.join("reading-log/autumn-reading-list.md"),
+        r#"---
+title: Autumn reading list
+tags: reading, books
+date: Nov 28, 2026
+---
+# Autumn reading list
+
+Notes on Stewart Brand, Robin Sloan, and vernacular software tools.
+
+- *How Buildings Learn* — Stewart Brand
+- *The Maintenance Race* — Stewart Brand
+- *Goodreads* — Robin Sloan
+
+The through-line is maintenance: the quiet work that keeps a system legible after the launch post is forgotten.
+"#,
+    );
+
+    write_if_missing(
+        &vault.join("essays/plain-text-longevity.md"),
+        r#"---
+title: Plain-text longevity
+tags: essays, plain-text
+date: Nov 19, 2026
+---
+# Plain-text longevity
+
+Why UTF-8 files outlast every proprietary note database.
+
+A note is a small promise to your future self. The format should be boring enough to keep that promise.
+
+See [[quiet-web]] for the longer version.
+"#,
+    );
+
+    write_if_missing(
+        &vault.join("architecture/local-first.md"),
+        r#"---
+title: Local-first, by default
+tags: architecture, sync
+date: Nov 12, 2026
+---
+# Local-first, by default
+
+The app opens a folder, not an account. Network storage is a destination, not a gate.
+
+1. The vault is a folder of `.md` files.
+2. The index is rebuildable.
+3. Sync is optional and observable.
+4. Conflicts are never silent.
+
+See [[quiet-web]] and [[sync-topology]].
+"#,
+    );
+}
+
+#[tauri::command]
+fn bootstrap(state: State<'_, AppState>, app: tauri::AppHandle) -> Result<VaultInfo, String> {
+    let mut guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = if let Some(existing) = guard.clone() {
+        existing
+    } else {
+        let dir = if let Some(custom) = std::env::var_os("MDSTUDIO_VAULT") {
+            PathBuf::from(custom)
+        } else {
+            app.path()
+                .document_dir()
+                .map(|d| d.join("MD Studio").join("Personal"))
+                .or_else(|_| app.path().app_data_dir().map(|d| d.join("Personal")))
+                .map_err(|e| format!("vault directory: {e}"))?
+        };
+        eprintln!("MD Studio vault: {}", dir.display());
+        ensure_sample_vault(&dir);
+        dir
+    };
+    ensure_sample_vault(&vault);
+    *guard = Some(vault.clone());
+    vault_info(&vault).map_err(|e| format!("{}: {e}", vault.display()))
+}
+
+#[tauri::command]
+async fn pick_vault(state: State<'_, AppState>) -> Result<Option<VaultInfo>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Open a Markdown vault")
+            .pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked else { return Ok(None) };
+    let info = vault_info(&path)?;
+    let mut guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    *guard = Some(path);
+    Ok(Some(info))
+}
+
+#[tauri::command]
+fn read_note(state: State<'_, AppState>, path: String) -> Result<String, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let p = safe_path(&vault, &path)?;
+    fs::read_to_string(p).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_note(state: State<'_, AppState>, path: String, content: String) -> Result<NoteMeta, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_target(&vault, &path)?;
+    fs::write(&target, content.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(note_meta(&vault, &target, &content))
+}
+
+#[tauri::command]
+fn create_note(state: State<'_, AppState>, folder: String, title: String) -> Result<NoteMeta, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let folder = folder.trim_matches('/').to_string();
+    let mut slug = String::new();
+    for ch in title.to_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch);
+        } else if ch.is_whitespace() || ch == '-' || ch == '_' {
+            if !slug.ends_with('-') {
+                slug.push('-');
+            }
+        }
+    }
+    let slug = slug.trim_matches('-');
+    let slug = if slug.is_empty() { "untitled" } else { slug };
+    let mut rel = if folder.is_empty() {
+        format!("{slug}.md")
+    } else {
+        format!("{folder}/{slug}.md")
+    };
+    let mut n = 2;
+    while vault.join(&rel).exists() {
+        rel = if folder.is_empty() {
+            format!("{slug}-{n}.md")
+        } else {
+            format!("{folder}/{slug}-{n}.md")
+        };
+        n += 1;
+    }
+    let target = safe_target(&vault, &rel)?;
+    let content = format!("---\ntitle: {title}\ntags: \ndate: \n---\n\n# {title}\n\n");
+    fs::write(&target, content.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(note_meta(&vault, &target, &content))
+}
+
+#[tauri::command]
+fn backlinks(state: State<'_, AppState>, path: String) -> Result<Vec<Backlink>, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let current = safe_path(&vault, &path)?;
+    let stem = current
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let (_, body) = fs::read_to_string(&current)
+        .map(|c| parse_frontmatter(&c))
+        .unwrap_or((Vec::new(), String::new()));
+    let title = first_heading(&body, &stem).to_lowercase();
+    let mut notes = Vec::new();
+    walk_notes(&vault, &vault, &mut notes);
+    let mut out = Vec::new();
+    for note in notes {
+        if note.path == path {
+            continue;
+        }
+        let Ok(p) = safe_path(&vault, &note.path) else { continue };
+        let Ok(text) = fs::read_to_string(p) else { continue };
+        let lower = text.to_lowercase();
+        let hit = if !stem.is_empty() && lower.contains(&format!("[[{stem}]]")) {
+            true
+        } else {
+            !title.is_empty() && lower.contains(&format!("[[{title}]]"))
+        };
+        if hit {
+            out.push(Backlink {
+                path: note.path,
+                title: note.title,
+                excerpt: note.excerpt,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn read_asset(state: State<'_, AppState>, path: String) -> Result<String, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let p = safe_path(&vault, &path)?;
+    let bytes = fs::read(&p).map_err(|e| e.to_string())?;
+    let mime = match p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        _ => "application/octet-stream",
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:{mime};base64,{encoded}"))
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(AppState { vault: Mutex::new(None) })
+        .invoke_handler(tauri::generate_handler![
+            bootstrap,
+            pick_vault,
+            read_note,
+            save_note,
+            create_note,
+            backlinks,
+            read_asset
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running MD Studio");
+}

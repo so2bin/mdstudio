@@ -1,0 +1,92 @@
+# MD Studio
+
+A calm, local-first Markdown reading and writing workspace for the desktop.
+
+MD Studio opens an ordinary folder of `.md` files instead of an account. The desktop workspace is a three-column reading room: a library rail on the left, a centered editorial canvas in the middle, and an outline / backlinks inspector on the right. The first launch creates a sample vault in `Documents/MD Studio/Personal`.
+
+![MD Studio desktop workspace](docs/screenshots/desktop.png)
+
+## What is in this build
+
+- **Local vault** — open any folder of Markdown files, or start with the bundled sample vault.
+- **Three views** — rendered reading view, CodeMirror source editor, and a side-by-side split view.
+- **Adjustable reading width** — drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 760 px.
+- **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector.
+- **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
+- **Outline** — heading navigation generated from the document.
+- **Autosave** — edits are written back to plain `.md` files after a short debounce; `Ctrl/Cmd+S` saves immediately.
+- **Readable by design** — warm paper, Cormorant editorial type, Lato UI labels, Red Hat Mono source, teal and amber accents.
+
+![Source and rendered split view](docs/screenshots/split.png)
+
+## Status
+
+This is the **PC desktop implementation** of the Stitch design draft. The design and architecture notes live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`design/stitch/`](design/stitch/).
+
+Implemented: local folder vault, source/rendered/split editor, Mermaid, Graphviz, outline, backlinks, wiki links, adjustable reading width, autosave, sample vault.
+
+Not enabled in this build: S3 / OSS remote sync, encrypted revision manifests, mobile clients, and collaborative editing. The UI currently reports **Local vault** rather than pretending a remote sync is active. The planned storage and sync design is documented in [`docs/DESIGN.md`](docs/DESIGN.md).
+
+## Run from source
+
+Requirements:
+
+- Windows 10/11 with the WebView2 runtime (or the equivalent WebKitGTK on Linux / WKWebView on macOS)
+- Rust 1.90+ and Cargo
+- A C toolchain for the Tauri build target
+
+```powershell
+cd app/src-tauri
+cargo build --release
+```
+
+The executable is at `app/src-tauri/target/release/mdstudio.exe`.
+
+For a Windows GNU build, copy `WebView2Loader.dll` next to the executable:
+
+```powershell
+Copy-Item target/release/WebView2Loader.dll target/release/
+```
+
+For a normal development run:
+
+```powershell
+cargo run
+```
+
+Set `MDSTUDIO_VAULT` to open a specific folder at startup:
+
+```powershell
+$env:MDSTUDIO_VAULT = "C:\Users\you\Notes\Personal"
+cargo run
+```
+
+The frontend is plain HTML/CSS/JS and is served directly by Tauri from `app/ui/`. To preview it in a browser, serve that folder with any static server; a mock vault is built into `app/ui/app.js`.
+
+## Repository layout
+
+```text
+app/
+  ui/              # static frontend: HTML, CSS, JS, vendored libraries
+  src-tauri/       # Tauri 2 Rust shell and vault commands
+docs/
+  DESIGN.md        # architecture, storage and sync design
+  HARMONYOS.md     # mobile research notes (Android is the v1 mobile target)
+design/stitch/     # exported Stitch screens and design system
+```
+
+## Design
+
+The visual system comes from a Stitch draft: warm paper `#F7F3EA`, ink `#1E1C19`, teal `#2F6F62`, amber `#C98B3A`; Cormorant for reading, Lato for UI, Red Hat Mono for source. See [`design/stitch/README.md`](design/stitch/README.md) and [`design/stitch/stitch_md_studio_markdown_editor/md_studio_design_system.md`](design/stitch/stitch_md_studio_markdown_editor/md_studio_design_system.md).
+
+## 中文说明
+
+MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直接打开磁盘上的 `.md` 文件夹，不上传、不绑定账号；支持源码编辑、渲染阅读、左右分栏，以及 Mermaid / Graphviz 图表。
+
+渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px），松开后自动记住，双击恢复 760 px。这个交互是这一版桌面应用的重点。
+
+当前版本聚焦 PC 桌面端，S3 / OSS 同步、移动端和协作编辑尚未启用。设计文档在 [`docs/DESIGN.md`](docs/DESIGN.md)。
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

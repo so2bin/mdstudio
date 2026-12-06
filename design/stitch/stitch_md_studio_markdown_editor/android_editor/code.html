@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MD Studio — Android Editor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2F6F62',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E9F3EF',
+        'on-primary-container': '#00382F',
+        'accent': '#C98B3A',
+        'on-accent': '#303030',
+        'accent-container': '#FFEEDE',
+        'on-accent-container': '#472A00',
+        'surface': '#F7F3EA',
+        'surface-lowest': '#FEFCF8',
+        'surface-low': '#F4F0E7',
+        'surface-container': '#EFECE3',
+        'surface-high': '#E6E2D9',
+        'on-surface': '#1E1C19',
+        'on-surface-muted': '#605E58',
+        'outline': '#C9C6BE',
+        'outline-subtle': '#E6E2D9',
+        'success': '#2F6F62',
+        'on-success': '#FFFFFF',
+        'warning': '#A36B1B',
+        'on-warning': '#060606',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant"', 'sans-serif'],
+        'headline': ['"Cormorant"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'editorial': ['"Cormorant"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'editorial-lg': ['19px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '500' }],
+        'editorial-md': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Lato:wght@400;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col bg-surface relative pb-14" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- CONTEXTUAL EDITOR TOP BAR -->
+    <header class="px-gutter-md py-2.5 border-b border-outline-subtle bg-surface flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-xs min-w-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to library" class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">quiet-web.md</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <!-- Small Sync / Offline Pill -->
+        <span data-component-id="chip-sync-offline" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-container text-on-accent-container border border-outline-subtle">
+          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">cloud_off</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Offline · Saved</span>
+        </span>
+
+        <!-- Source / Rendered Toggle -->
+        <div class="inline-flex items-center p-0.5 rounded bg-surface-container border border-outline-subtle" role="group" aria-label="View mode">
+          <button type="button" class="px-2 py-0.5 rounded-sm text-on-surface-muted">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Src</span>
+          </button>
+          <button type="button" aria-pressed="true" class="px-2 py-0.5 rounded-sm bg-surface-lowest text-on-surface border border-outline-subtle">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm font-semibold">Read</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- FULL-SCREEN RENDERED MARKDOWN NOTE -->
+    <main class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center gap-2 text-on-surface-muted">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">Dec 6 · 4 min read</span>
+        <span class="text-outline">·</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">#essays</span>
+      </div>
+
+      <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface text-balance">Field notes: the quiet web</h1>
+
+      <p data-design-text-token="editorial-md" class="font-editorial text-editorial-md text-on-surface text-pretty">
+        A personal folder of plain-text notes ages better than any hosted workspace. When files live on disk, reading feels unhurried again.
+      </p>
+
+      <!-- Rendered Diagram Block -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-lowest border border-outline-subtle rounded-md overflow-hidden">
+        <header class="flex items-center justify-between px-3 py-1.5 bg-surface-low border-b border-outline-subtle">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">account_tree</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Mermaid</span>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">flowchart LR</span>
+        </header>
+        <div class="p-3 flex justify-center">
+          <svg viewBox="0 0 340 84" class="w-full h-auto" role="img" aria-label="Mermaid sync diagram">
+            <defs>
+              <marker id="m-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="#2F6F62"></path>
+              </marker>
+            </defs>
+            <rect x="6" y="18" width="88" height="44" rx="5" fill="#F7F3EA" stroke="#C9C6BE"></rect>
+            <text x="50" y="44" text-anchor="middle" font-family="Lato, sans-serif" font-size="11" font-weight="600" fill="#1E1C19">Local .md</text>
+            <line x1="94" y1="40" x2="122" y2="40" stroke="#2F6F62" stroke-width="1.4" marker-end="url(#m-arrow)"></line>
+            <rect x="126" y="18" width="88" height="44" rx="5" fill="#FFEEDE" stroke="#C98B3A"></rect>
+            <text x="170" y="44" text-anchor="middle" font-family="Lato, sans-serif" font-size="11" font-weight="600" fill="#472A00">Diff Queue</text>
+            <line x1="214" y1="40" x2="242" y2="40" stroke="#2F6F62" stroke-width="1.4" marker-end="url(#m-arrow)"></line>
+            <rect x="246" y="18" width="88" height="44" rx="5" fill="#E9F3EF" stroke="#2F6F62"></rect>
+            <text x="290" y="44" text-anchor="middle" font-family="Lato, sans-serif" font-size="11" font-weight="600" fill="#00382F">S3 Bucket</text>
+          </svg>
+        </div>
+      </article>
+
+      <blockquote class="border-l-2 border-accent pl-3 py-1">
+        <p data-design-text-token="editorial-md" class="font-editorial text-editorial-md text-on-surface-muted italic">
+          “Keep your tools small, your formats open, and your archive under your own roof.”
+        </p>
+      </blockquote>
+
+      <p data-design-text-token="editorial-md" class="font-editorial text-editorial-md text-on-surface text-pretty">
+        Offline edits queue cleanly in local storage and reconcile automatically the next time S3 is reachable.
+      </p>
+    </main>
+
+    <!-- BOTTOM FORMATTING TOOLBAR -->
+    <footer class="fixed bottom-0 inset-x-0 z-10 h-12 bg-surface-low border-t border-outline-subtle px-gutter-sm flex items-center justify-between">
+      <div class="flex items-center gap-1">
+        <button type="button" aria-label="Heading" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high font-headline font-bold text-title-sm">H1</button>
+        <button type="button" aria-label="Bold" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">format_bold</span>
+        </button>
+        <button type="button" aria-label="Italic" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">format_italic</span>
+        </button>
+        <button type="button" aria-label="Insert link" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">link</span>
+        </button>
+        <button type="button" aria-label="Insert code block" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">code</span>
+        </button>
+        <button type="button" aria-label="Insert diagram" class="w-9 h-9 rounded text-primary hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">account_tree</span>
+        </button>
+        <button type="button" aria-label="Checklist" class="w-9 h-9 rounded text-on-surface hover:bg-surface-high">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">checklist</span>
+        </button>
+      </div>
+      <button type="button" aria-label="Hide keyboard" class="w-9 h-9 rounded text-on-surface-muted hover:bg-surface-high">
+        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">keyboard_hide</span>
+      </button>
+    </footer>
+
+  </div>
+
+
+</body></html>

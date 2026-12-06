@@ -1,0 +1,13 @@
+# Rust / Tauri
+app/src-tauri/target/
+app/src-tauri/gen/
+app/.vendorpkg/
+app/demo-vault/
+app/ui/*.png
+dist/
+
+# local tooling
+cua/
+.playwright-mcp/
+node_modules/
+*.log

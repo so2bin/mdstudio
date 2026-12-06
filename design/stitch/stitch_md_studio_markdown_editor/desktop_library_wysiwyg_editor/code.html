@@ -1,0 +1,364 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MD Studio — Library + WYSIWYG Editor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2F6F62',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E9F3EF',
+        'on-primary-container': '#00382F',
+        'accent': '#C98B3A',
+        'on-accent': '#303030',
+        'accent-container': '#FFEEDE',
+        'on-accent-container': '#472A00',
+        'surface': '#F7F3EA',
+        'surface-lowest': '#FEFCF8',
+        'surface-low': '#F4F0E7',
+        'surface-container': '#EFECE3',
+        'surface-high': '#E6E2D9',
+        'on-surface': '#1E1C19',
+        'on-surface-muted': '#605E58',
+        'outline': '#C9C6BE',
+        'outline-subtle': '#E6E2D9',
+        'success': '#2F6F62',
+        'on-success': '#FFFFFF',
+        'warning': '#A36B1B',
+        'on-warning': '#060606',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant"', 'sans-serif'],
+        'headline': ['"Cormorant"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'editorial': ['"Cormorant"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'editorial-lg': ['19px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '500' }],
+        'editorial-md': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Lato:wght@400;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-[260px_1fr_272px] bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT RAIL: Workspace Tree, Search, Recent Notes, Sync Status -->
+    <aside class="min-h-[1024px] bg-surface-low border-r border-outline-subtle flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-md p-gutter-md">
+        <!-- Brand & Vault Selector -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-6 h-6 rounded-sm bg-primary text-on-primary inline-flex items-center justify-center font-mono text-mono-sm font-medium">M</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface tracking-tight">MD Studio</span>
+          </div>
+          <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded bg-surface-lowest text-on-surface border border-outline-subtle hover:bg-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Personal</span>
+            <span class="material-symbols-outlined text-[14px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative">
+          <span class="material-symbols-outlined text-[16px] text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input type="search" value placeholder="Search notes, tags…" aria-label="Search notes and tags" class="w-full pl-8 pr-10 py-1.5 rounded bg-surface-lowest border border-outline-subtle font-body text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:ring-0">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2">⌘K</span>
+        </div>
+
+        <!-- Workspace Folder Tree -->
+        <nav aria-label="Workspace folders" class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between px-1">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Vault Folders</span>
+            <button type="button" aria-label="New note" class="text-on-surface-muted hover:text-on-surface">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_square</span>
+            </button>
+          </div>
+          <ul data-component-id="list-leading-icon" data-component-type="list" data-component-variant="with-leading-icon" class="flex flex-col gap-0.5">
+            <li class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface hover:bg-surface-high cursor-pointer">
+              <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">folder_open</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm font-semibold">essays/</span>
+            </li>
+            <li class="pl-5">
+              <a href="#quiet-web" aria-current="page" class="flex items-center justify-between px-gutter-sm py-1.5 rounded bg-primary-container text-on-primary-container">
+                <span class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm font-semibold truncate">quiet-web.md</span>
+                </span>
+                <span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+              </a>
+            </li>
+            <li class="pl-5">
+              <a href="#digital-garden" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-muted hover:bg-surface-high hover:text-on-surface">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm truncate">digital-garden.md</span>
+              </a>
+            </li>
+            <li class="pl-5">
+              <a href="#plain-text" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-muted hover:bg-surface-high hover:text-on-surface">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm truncate">plain-text-longevity.md</span>
+              </a>
+            </li>
+            <li class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-muted hover:bg-surface-high hover:text-on-surface cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">architecture/</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-muted hover:bg-surface-high hover:text-on-surface cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">reading-log/</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-muted hover:bg-surface-high hover:text-on-surface cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">daily/</span>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- Recent Notes -->
+        <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-subtle">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted px-1">Recent Notes</span>
+          <ul class="flex flex-col gap-1">
+            <li class="px-gutter-sm py-1.5 rounded hover:bg-surface-high cursor-pointer flex items-baseline justify-between gap-2">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface truncate">Sync topology &amp; graph</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums shrink-0">Dec 5</span>
+            </li>
+            <li class="px-gutter-sm py-1.5 rounded hover:bg-surface-high cursor-pointer flex items-baseline justify-between gap-2">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface truncate">Graphviz for writers</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums shrink-0">Dec 3</span>
+            </li>
+            <li class="px-gutter-sm py-1.5 rounded hover:bg-surface-high cursor-pointer flex items-baseline justify-between gap-2">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface truncate">Autumn reading list</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums shrink-0">Nov 28</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Bottom Local / S3 Sync Status -->
+      <footer class="p-gutter-md border-t border-outline-subtle bg-surface-container flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span data-component-id="chip-sync-s3" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-primary-container text-on-primary-container border border-outline-subtle">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">cloud_done</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">S3 Synced</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">142 files</span>
+        </div>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted truncate">~/Notes/Personal · 2m ago</span>
+      </footer>
+    </aside>
+
+    <!-- CENTER CANVAS: Top Bar + WYSIWYG Editorial Note -->
+    <main class="min-h-[1024px] flex flex-col bg-surface min-w-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Top Bar -->
+      <header class="h-12 px-gutter-lg border-b border-outline-subtle flex items-center justify-between gap-gutter-md bg-surface">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-on-surface-muted min-w-0">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm">Personal</span>
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm">essays</span>
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface truncate">quiet-web.md</span>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Saved locally</span>
+
+          <!-- Source / Rendered Segmented Toggle -->
+          <div class="inline-flex items-center p-0.5 rounded bg-surface-container border border-outline-subtle" role="group" aria-label="Editor view mode">
+            <button type="button" class="px-2.5 py-1 rounded-sm text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Source</span>
+            </button>
+            <button type="button" aria-pressed="true" class="px-2.5 py-1 rounded-sm bg-surface-lowest text-on-surface border border-outline-subtle">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm font-semibold">Rendered</span>
+            </button>
+          </div>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Sync status: Synced to S3" class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface hover:bg-surface-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">cloud_done</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Document Sheet -->
+      <article class="flex-1 px-gutter-xl py-gutter-xl max-w-prose mx-auto w-full flex flex-col gap-gutter-lg">
+        <!-- Editorial Header -->
+        <header class="flex flex-col gap-gutter-sm border-b border-outline-subtle pb-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">Dec 6, 2026 · 4 min read</span>
+            <span class="text-outline">·</span>
+            <span class="px-2 py-0.5 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm" data-design-text-token="label-sm">#essays</span>
+            <span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">#small-web</span>
+          </div>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg text-on-surface text-balance">Field notes: the quiet web</h1>
+        </header>
+
+        <!-- Body Prose -->
+        <p data-design-text-token="editorial-lg" class="font-editorial text-editorial-lg text-on-surface text-pretty">
+          A personal folder of plain-text notes ages better than any hosted workspace. When your essays live as ordinary Markdown files on disk, reading feels unhurried again—free from notification badges, algorithmic feeds, and proprietary lock-in.
+        </p>
+
+        <!-- Rendered Mermaid Diagram Block -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-lowest border border-outline-subtle rounded-md overflow-hidden">
+          <header class="flex items-center justify-between px-gutter-md py-gutter-sm bg-surface-low border-b border-outline-subtle">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">account_tree</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Mermaid · Local-first sync</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">flowchart LR</span>
+          </header>
+          <div class="p-gutter-md flex items-center justify-center bg-surface-lowest">
+            <svg viewBox="0 0 560 110" class="w-full h-auto" role="img" aria-label="Mermaid flowchart showing Local Markdown to Diff Queue to S3 Bucket to Android Vault">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#2F6F62"></path>
+                </marker>
+              </defs>
+              <rect x="12" y="28" width="116" height="52" rx="6" fill="#F7F3EA" stroke="#C9C6BE" stroke-width="1.2"></rect>
+              <text x="70" y="51" text-anchor="middle" font-family="Lato, sans-serif" font-size="12" font-weight="600" fill="#1E1C19">Local .md</text>
+              <text x="70" y="67" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="10" fill="#605E58">~/Notes</text>
+
+              <line x1="128" y1="54" x2="174" y2="54" stroke="#2F6F62" stroke-width="1.5" marker-end="url(#arrow)"></line>
+
+              <rect x="178" y="28" width="116" height="52" rx="6" fill="#FFEEDE" stroke="#C98B3A" stroke-width="1.2"></rect>
+              <text x="236" y="51" text-anchor="middle" font-family="Lato, sans-serif" font-size="12" font-weight="600" fill="#472A00">Diff Queue</text>
+              <text x="236" y="67" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="10" fill="#663E00">sha256</text>
+
+              <line x1="294" y1="54" x2="340" y2="54" stroke="#2F6F62" stroke-width="1.5" marker-end="url(#arrow)"></line>
+
+              <rect x="344" y="28" width="116" height="52" rx="6" fill="#E9F3EF" stroke="#2F6F62" stroke-width="1.2"></rect>
+              <text x="402" y="51" text-anchor="middle" font-family="Lato, sans-serif" font-size="12" font-weight="600" fill="#00382F">S3 Bucket</text>
+              <text x="402" y="67" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="10" fill="#2F6F62">encrypted</text>
+
+              <line x1="460" y1="54" x2="496" y2="54" stroke="#2F6F62" stroke-width="1.5" marker-end="url(#arrow)"></line>
+
+              <circle cx="524" cy="54" r="24" fill="#FEFCF8" stroke="#2F6F62" stroke-width="1.2"></circle>
+              <text x="524" y="58" text-anchor="middle" font-family="Lato, sans-serif" font-size="11" font-weight="600" fill="#1E1C19">Mobile</text>
+            </svg>
+          </div>
+        </article>
+
+        <!-- Inline Editorial Image -->
+        <figure class="flex flex-col gap-gutter-xs">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBrxkEWVk69APEz_my-SwUZVe9LecvkA2vjLxhuHXKPKoAnaSQ9_tZ8WVOemCdBHOU5ykw9O-KdWUycjdnA76r_Xgg7jnWTAn0Htn8YTqzt4tnUafWH45Ox2JGNEdpNsdyKVw0R1cWWEVoOYHSRGglIa0AS41dTJX7zOLziCgDT-xtKBkh8Tf9EsTEpCfTlQQG_7aurjiQ2lBRKmZWCf6TwwkxBXuARhxwTlz53VFxqu20wQSN1BZTozA" alt="Sunlit wooden writing desk with an open linen notebook, brass fountain pen, and tea cup" class="w-full h-52 object-cover rounded-md border border-outline-subtle">
+          <figcaption data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted italic">
+            Morning desk notes drafted offline before syncing the personal vault.
+          </figcaption>
+        </figure>
+
+        <!-- Fenced Code Block -->
+        <div class="bg-surface-low border border-outline-subtle rounded-md overflow-hidden">
+          <div class="px-gutter-md py-1.5 border-b border-outline-subtle flex items-center justify-between bg-surface-container">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">sync-config.toml</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Copy</span>
+          </div>
+          <pre class="p-gutter-md font-mono text-mono-md text-on-surface overflow-x-auto leading-relaxed"><code><span class="text-primary">[vault]</span>
+path = &#34;~/Notes/Personal&#34;
+remote = &#34;s3://quiet-web-vault&#34;
+conflict_policy = &#34;keep-both-with-timestamp&#34;</code></pre>
+        </div>
+      </article>
+    </main>
+
+    <!-- RIGHT RAIL: Outline / TOC, Backlinks, Diagram Source Preview -->
+    <aside class="min-h-[1024px] bg-surface-low border-l border-outline-subtle p-gutter-md flex flex-col gap-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Outline / TOC -->
+      <section class="flex flex-col gap-gutter-sm">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Outline</span>
+        <nav aria-label="Document outline" class="flex flex-col gap-1 border-l border-outline-subtle pl-gutter-sm">
+          <a href="#top" class="py-1 text-primary font-body text-body-sm font-semibold" data-design-text-token="body-sm">Field notes: the quiet web</a>
+          <a href="#plain-text" class="py-1 text-on-surface-muted hover:text-on-surface font-body text-body-sm" data-design-text-token="body-sm">1. Why plain text endures</a>
+          <a href="#sync" class="py-1 text-on-surface-muted hover:text-on-surface font-body text-body-sm" data-design-text-token="body-sm">2. Sync without a server</a>
+          <a href="#tools" class="py-1 text-on-surface-muted hover:text-on-surface font-body text-body-sm" data-design-text-token="body-sm">3. Quiet tools</a>
+        </nav>
+      </section>
+
+      <!-- Backlinks -->
+      <section class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-subtle">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Backlinks</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">3</span>
+        </div>
+        <ul class="flex flex-col gap-gutter-sm">
+          <li class="p-gutter-sm rounded bg-surface-lowest border border-outline-subtle flex flex-col gap-1">
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-primary">Local-first sync notes</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">“…see [[quiet-web]] on why S3 beats stateful databases.”</span>
+          </li>
+          <li class="p-gutter-sm rounded bg-surface-lowest border border-outline-subtle flex flex-col gap-1">
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-primary">Digital garden manifesto</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">“…slow publishing starts in [[quiet-web]].”</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Small Diagram Source Preview -->
+      <section class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-subtle">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Diagram Source</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">mermaid</span>
+        </div>
+        <pre class="p-gutter-sm rounded bg-surface-lowest border border-outline-subtle font-mono text-mono-sm text-on-surface overflow-x-auto leading-normal"><code>flowchart LR
+  A[Local .md] --&gt; B[Diff Queue]
+  B --&gt; C[S3 Bucket]
+  C --&gt; D((Mobile))</code></pre>
+      </section>
+    </aside>
+
+  </div>
+
+
+</body></html>

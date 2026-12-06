@@ -1,0 +1,24 @@
+[package]
+name = "mdstudio"
+version = "0.1.0"
+description = "MD Studio — a local-first Markdown reading and writing workspace"
+authors = ["MD Studio"]
+edition = "2021"
+rust-version = "1.90"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.5", default-features = false, features = ["wry", "common-controls-v6", "dynamic-acl"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+base64 = "0.22"
+
+[profile.release]
+opt-level = "s"
+lto = false
+codegen-units = 16
+panic = "abort"
+strip = true

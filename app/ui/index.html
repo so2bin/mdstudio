@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MD Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;0,700;1,500&family=Lato:wght@400;600;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div class="brand-name">MD Studio</div>
+      </div>
+
+      <button class="vault-switch" id="vaultBtn" title="Open a different folder">
+        <span class="vault-icon" data-lucide="folder"></span>
+        <span id="vaultName">Personal</span>
+        <span class="vault-chevron" data-lucide="chevron-down"></span>
+      </button>
+
+      <label class="searchbox">
+        <span data-lucide="search"></span>
+        <input id="searchInput" type="search" placeholder="Search notes, tags..." autocomplete="off">
+        <kbd>⌘K</kbd>
+      </label>
+
+      <section class="side-section folders-section">
+        <div class="section-head">
+          <span>VAULT FOLDERS</span>
+          <button class="mini-btn" id="newNoteBtn" title="New note"><span data-lucide="square-pen"></span></button>
+        </div>
+        <div id="folderTree" class="folder-tree"></div>
+      </section>
+
+      <section class="side-section recent-section">
+        <div class="section-head"><span>RECENT NOTES</span></div>
+        <div id="recentList" class="recent-list"></div>
+      </section>
+
+      <div class="side-footer">
+        <div class="side-foot-row">
+          <span class="sync-chip"><span data-lucide="hard-drive"></span> Local vault</span>
+          <span class="muted" id="fileCount">0 files</span>
+        </div>
+        <div class="vault-path" id="vaultPath">Local folder</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs" id="crumbs"></div>
+        <div class="top-actions">
+          <span class="save-state" id="saveState">Saved locally</span>
+          <div class="segmented" id="viewToggle" role="group" aria-label="Editor view mode">
+            <button data-mode="source" title="Markdown source">Source</button>
+            <button data-mode="rendered" class="active" title="Rendered view">Rendered</button>
+            <button data-mode="split" class="split-btn" title="Source and preview">Split</button>
+          </div>
+          <button class="icon-btn" id="syncBtn" title="Storage status"><span data-lucide="hard-drive"></span></button>
+        </div>
+      </header>
+
+      <section class="stage" id="stage">
+        <div class="source-pane" id="sourcePane">
+          <div id="editorHost"></div>
+        </div>
+        <div class="preview-pane" id="previewPane">
+          <article class="paper" id="paper">
+            <div class="doc-meta" id="docMeta"></div>
+            <div class="rendered" id="rendered"></div>
+            <div class="width-grip" id="widthGrip" role="separator" aria-orientation="vertical" aria-label="Resize reading width" title="Drag to adjust reading width">
+              <span></span>
+            </div>
+            <div class="width-badge" id="widthBadge">760 px</div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="statusbar">
+        <div class="status-left">
+          <span id="lineCol">Ln 1, Col 1</span>
+          <span class="status-sep">·</span>
+          <span>UTF-8 · Markdown</span>
+        </div>
+        <div class="status-right">
+          <span id="wordCount">0 words</span>
+          <span class="status-sep">·</span>
+          <span id="readTime">1 min read</span>
+          <span class="status-sep">·</span>
+          <span class="status-sync" id="statusSync"><span data-lucide="hard-drive"></span> Saved locally</span>
+        </div>
+      </footer>
+    </main>
+
+    <aside class="inspector">
+      <section class="ins-section">
+        <div class="ins-head">OUTLINE</div>
+        <nav id="outline" class="outline"></nav>
+      </section>
+      <section class="ins-section">
+        <div class="ins-head">BACKLINKS <span id="backlinkCount">0</span></div>
+        <div id="backlinks" class="backlinks"></div>
+      </section>
+      <section class="ins-section diagram-ins">
+        <div class="ins-head">DIAGRAM SOURCE <span id="diagramLang">mermaid</span></div>
+        <pre id="diagramSource" class="diagram-source">No diagram in this note.</pre>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="modal-backdrop" id="noteModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+      <div class="modal-kicker">NEW NOTE</div>
+      <h2 id="noteModalTitle">Start a new page</h2>
+      <p class="modal-copy">A plain Markdown file will be created in the current folder.</p>
+      <label class="modal-label" for="noteTitleInput">Title</label>
+      <input id="noteTitleInput" class="modal-input" type="text" value="Untitled note" autocomplete="off">
+      <div class="modal-actions">
+        <button class="modal-btn" id="noteCancel" type="button">Cancel</button>
+        <button class="modal-btn primary" id="noteCreate" type="button">Create note</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/mermaid.min.js"></script>
+  <script src="vendor/viz.js"></script>
+  <script src="vendor/full.render.js"></script>
+  <script src="vendor/codemirror/codemirror.js"></script>
+  <script src="vendor/codemirror/mode/meta.js"></script>
+  <script src="vendor/codemirror/mode/xml/xml.js"></script>
+  <script src="vendor/codemirror/mode/javascript/javascript.js"></script>
+  <script src="vendor/codemirror/mode/css/css.js"></script>
+  <script src="vendor/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+  <script src="vendor/codemirror/mode/markdown/markdown.js"></script>
+  <script src="vendor/codemirror/addon/edit/continuelist.js"></script>
+  <script src="vendor/codemirror/addon/selection/active-line.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+

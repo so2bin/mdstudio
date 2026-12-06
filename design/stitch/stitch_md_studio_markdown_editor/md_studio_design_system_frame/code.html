@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MD Studio — Design System Frame</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2F6F62',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E9F3EF',
+        'on-primary-container': '#00382F',
+        'accent': '#C98B3A',
+        'on-accent': '#303030',
+        'accent-container': '#FFEEDE',
+        'on-accent-container': '#472A00',
+        'surface': '#F7F3EA',
+        'surface-lowest': '#FEFCF8',
+        'surface-low': '#F4F0E7',
+        'surface-container': '#EFECE3',
+        'surface-high': '#E6E2D9',
+        'on-surface': '#1E1C19',
+        'on-surface-muted': '#605E58',
+        'outline': '#C9C6BE',
+        'outline-subtle': '#E6E2D9',
+        'success': '#2F6F62',
+        'on-success': '#FFFFFF',
+        'warning': '#A36B1B',
+        'on-warning': '#060606',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant"', 'sans-serif'],
+        'headline': ['"Cormorant"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'editorial': ['"Cormorant"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'editorial-lg': ['19px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '500' }],
+        'editorial-md': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Lato:wght@400;600;700&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased p-gutter-lg">
+  <div class="bg-surface-lowest border border-outline-subtle rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+
+    <header class="flex items-baseline justify-between border-b border-outline-subtle pb-gutter-md">
+      <div>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-primary">Design System</span>
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">MD Studio — Editorial Tokens &amp; Components</h1>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">Warm Paper · Ink · Teal-Olive · Amber</span>
+    </header>
+
+    <div class="grid grid-cols-3 gap-gutter-lg">
+
+      <!-- 1. COLOR TOKENS -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Color Tokens</h2>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="p-2 rounded border border-outline-subtle bg-surface flex items-center gap-2">
+            <span class="w-6 h-6 rounded-sm bg-surface border border-outline shrink-0"></span>
+            <div class="min-w-0">
+              <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Paper</div>
+              <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">#F7F3EA</div>
+            </div>
+          </div>
+          <div class="p-2 rounded border border-outline-subtle bg-surface flex items-center gap-2">
+            <span class="w-6 h-6 rounded-sm bg-on-surface shrink-0"></span>
+            <div class="min-w-0">
+              <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Ink</div>
+              <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">#1E1C19</div>
+            </div>
+          </div>
+          <div class="p-2 rounded border border-outline-subtle bg-surface flex items-center gap-2">
+            <span class="w-6 h-6 rounded-sm bg-primary shrink-0"></span>
+            <div class="min-w-0">
+              <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Teal-Olive</div>
+              <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">#2F6F62</div>
+            </div>
+          </div>
+          <div class="p-2 rounded border border-outline-subtle bg-surface flex items-center gap-2">
+            <span class="w-6 h-6 rounded-sm bg-accent shrink-0"></span>
+            <div class="min-w-0">
+              <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Amber</div>
+              <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">#C98B3A</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. TYPE SCALE -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Type Scale</h2>
+        <div class="p-gutter-sm rounded border border-outline-subtle bg-surface flex flex-col gap-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <span data-design-text-token="headline-lg" class="font-display text-headline-lg text-on-surface">Cormorant Display</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">40 / 28px</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span data-design-text-token="editorial-md" class="font-editorial text-editorial-md text-on-surface">Cormorant Editorial Body</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">19 / 17px</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Lato UI &amp; Navigation</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">14 / 13px</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary">Red Hat Mono Source</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">13 / 11px</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. COMPONENT CHIPS: Sync Pill, Note Row, Diagram Block, Toolbar -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Component Chips</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Sync Pills -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container border border-outline-subtle">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_done</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Synced to S3</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container border border-outline-subtle">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_off</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Offline · Saved</span>
+            </span>
+          </div>
+
+          <!-- Note Row -->
+          <div class="p-2.5 rounded border border-outline-subtle bg-surface flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface truncate">Field notes: the quiet web</div>
+              <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">#essays · Dec 6</div>
+            </div>
+            <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">cloud_done</span>
+          </div>
+
+          <!-- Mini Diagram Block & Toolbar -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="px-2.5 py-1.5 rounded border border-outline-subtle bg-surface flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">account_tree</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">Mermaid / DOT</span>
+            </div>
+            <div class="px-2 py-1 rounded border border-outline-subtle bg-surface-low flex items-center gap-2 text-on-surface">
+              <span class="font-headline font-bold text-body-sm">H1</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">format_bold</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">code</span>
+              <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">account_tree</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+
+</body></html>

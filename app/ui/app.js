@@ -1,0 +1,1108 @@
+/* MD Studio — local-first Markdown workspace */
+(() => {
+  "use strict";
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const F = "```";
+
+  const app = $("#app");
+  const els = {
+    vaultBtn: $("#vaultBtn"),
+    vaultName: $("#vaultName"),
+    vaultPath: $("#vaultPath"),
+    fileCount: $("#fileCount"),
+    search: $("#searchInput"),
+    folderTree: $("#folderTree"),
+    recentList: $("#recentList"),
+    newNoteBtn: $("#newNoteBtn"),
+    crumbs: $("#crumbs"),
+    saveState: $("#saveState"),
+    viewToggle: $("#viewToggle"),
+    syncBtn: $("#syncBtn"),
+    sourcePane: $("#sourcePane"),
+    previewPane: $("#previewPane"),
+    editorHost: $("#editorHost"),
+    paper: $("#paper"),
+    docMeta: $("#docMeta"),
+    rendered: $("#rendered"),
+    widthGrip: $("#widthGrip"),
+    widthBadge: $("#widthBadge"),
+    outline: $("#outline"),
+    backlinks: $("#backlinks"),
+    backlinkCount: $("#backlinkCount"),
+    diagramLang: $("#diagramLang"),
+    diagramSource: $("#diagramSource"),
+    lineCol: $("#lineCol"),
+    wordCount: $("#wordCount"),
+    readTime: $("#readTime"),
+    statusSync: $("#statusSync"),
+    toast: $("#toast"),
+  };
+
+  const state = {
+    vault: null,
+    notes: [],
+    current: null,
+    content: "",
+    mode: "rendered",
+    openFolders: new Set(["essays", "architecture"]),
+    dirty: false,
+    saving: false,
+    renderToken: 0,
+    backlinkToken: 0,
+    editor: null,
+    saveTimer: null,
+    previewTimer: null,
+    width: 760,
+    dragging: false,
+    dragStartX: 0,
+    dragStartWidth: 760,
+    toastTimer: null,
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Tauri bridge / browser mock                                        */
+  /* ------------------------------------------------------------------ */
+
+  const tauriInvoke = window.__TAURI__ && window.__TAURI__.core
+    ? window.__TAURI__.core.invoke
+    : null;
+
+  const invoke = async (cmd, args = {}) => {
+    if (tauriInvoke) return tauriInvoke(cmd, args);
+    return mockInvoke(cmd, args);
+  };
+
+  const MOCK_CONTENT = {
+    "essays/quiet-web.md": [
+      "---",
+      "title: Field notes: the quiet web",
+      "tags: essays, small-web",
+      "date: Dec 6, 2026",
+      "---",
+      "# Field notes: the quiet web",
+      "",
+      "A personal folder of plain-text notes ages better than any hosted workspace. When your essays live as ordinary Markdown files on disk, reading feels unhurried again—free from notification badges, algorithmic feeds, and proprietary lock-in.",
+      "",
+      F + "mermaid",
+      "flowchart LR",
+      "  A[Local .md] --> B[Diff Queue]",
+      "  B --> C[S3 Bucket]",
+      "  C --> D((Mobile))",
+      F,
+      "",
+      "![Morning desk notes drafted offline before syncing the personal vault.](assets/desk.jpg)",
+      "",
+      "## 1. Why plain text endures",
+      "",
+      "A file you can open in ten years is a better archive than a database you rent by the month. Markdown keeps the words portable while leaving room for diagrams, images, and the occasional table.",
+      "",
+      "## 2. Sync without a server",
+      "",
+      "The vault is the source of truth. Sync is a background courtesy: immutable revisions travel to S3 or OSS, and conflicts become visible copies instead of silent overwrites.",
+      "",
+      F + "toml",
+      "[vault]",
+      'path = "~/Notes/Personal"',
+      'remote = "s3://quiet-web-vault"',
+      'conflict_policy = "keep-both-with-timestamp"',
+      F,
+      "",
+      "## 3. Quiet tools",
+      "",
+      "A writing tool should feel like a desk, not a control panel. The best interface is the one that disappears while the sentence is being made.",
+    ].join("\n"),
+    "architecture/sync-topology.md": [
+      "---",
+      "title: Sync topology & graph notes",
+      "tags: architecture, mermaid",
+      "date: Dec 5, 2026",
+      "---",
+      "# Sync topology & graph notes",
+      "",
+      "Notes stay readable as plain files on disk. When online, only changed SHA-256 chunks replicate to S3.",
+      "",
+      F + "mermaid",
+      "sequenceDiagram",
+      "  participant Disk as Local Vault",
+      "  participant S3 as S3 Bucket",
+      "  Disk->>S3: PUT diff/quiet-web.md",
+      '  S3-->>Disk: 200 ETag "9f2a"',
+      F,
+      "",
+      "Below is the dependency graph for the Markdown parser:",
+      "",
+      F + "dot",
+      "digraph Parser {",
+      "  rankdir=LR;",
+      "  node [shape=box, style=rounded];",
+      "  Source -> AST -> Mermaid;",
+      "  AST -> Graphviz;",
+      "  AST -> HTML;",
+      "}",
+      F,
+      "",
+      "The queue is deliberately boring: one writer per device, content-addressed revisions, and a tombstone that outlives the deleted note.",
+    ].join("\n"),
+    "essays/graphviz-for-writers.md": [
+      "---",
+      "title: Graphviz for writers",
+      "tags: diagrams, graphviz",
+      "date: Dec 3, 2026",
+      "---",
+      "# Graphviz for writers",
+      "",
+      "Using DOT digraphs to map essay arguments before drafting prose.",
+      "",
+      F + "dot",
+      "digraph Essay {",
+      "  rankdir=LR;",
+      '  node [shape=box, style="rounded,filled", fillcolor="#FEFCF8", color="#C9C6BE"];',
+      "  Claim -> Evidence;",
+      "  Evidence -> Objection;",
+      "  Objection -> Revision;",
+      "  Revision -> Claim;",
+      "}",
+      F,
+      "",
+      "The graph is not decoration. It is a way to notice which claim is carrying too much weight.",
+      "",
+      "See also [[quiet-web]].",
+    ].join("\n"),
+    "reading-log/autumn-reading-list.md": [
+      "---",
+      "title: Autumn reading list",
+      "tags: reading, books",
+      "date: Nov 28, 2026",
+      "---",
+      "# Autumn reading list",
+      "",
+      "Notes on Stewart Brand, Robin Sloan, and vernacular software tools.",
+      "",
+      "- *How Buildings Learn* — Stewart Brand",
+      "- *The Maintenance Race* — Stewart Brand",
+      "- *Goodreads* — Robin Sloan",
+      "",
+      "The through-line is maintenance: the quiet work that keeps a system legible after the launch post is forgotten.",
+    ].join("\n"),
+    "essays/plain-text-longevity.md": [
+      "---",
+      "title: Plain-text longevity",
+      "tags: essays, plain-text",
+      "date: Nov 19, 2026",
+      "---",
+      "# Plain-text longevity",
+      "",
+      "Why UTF-8 files outlast every proprietary note database.",
+      "",
+      "A note is a small promise to your future self. The format should be boring enough to keep that promise.",
+      "",
+      "See [[quiet-web]] for the longer version.",
+    ].join("\n"),
+    "architecture/local-first.md": [
+      "---",
+      "title: Local-first, by default",
+      "tags: architecture, sync",
+      "date: Nov 12, 2026",
+      "---",
+      "# Local-first, by default",
+      "",
+      "The app opens a folder, not an account. Network storage is a destination, not a gate.",
+      "",
+      "1. The vault is a folder of `.md` files.",
+      "2. The index is rebuildable.",
+      "3. Sync is optional and observable.",
+      "4. Conflicts are never silent.",
+      "",
+      "See [[quiet-web]] and [[sync-topology]].",
+    ].join("\n"),
+  };
+
+  const initMermaid = () => {
+    if (!window.mermaid) return;
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      htmlLabels: false,
+      flowchart: { htmlLabels: false, useMaxWidth: true, curve: "basis" },
+      sequence: { useMaxWidth: true, wrap: true },
+      class: { htmlLabels: false },
+      state: { htmlLabels: false },
+      fontFamily: '"Lato", "Segoe UI", sans-serif',
+      fontSize: 13,
+      themeVariables: {
+        primaryColor: "#FEFCF8",
+        primaryTextColor: "#1E1C19",
+        primaryBorderColor: "#2F6F62",
+        lineColor: "#2F6F62",
+        secondaryColor: "#E9F3EF",
+        secondaryTextColor: "#174B40",
+        secondaryBorderColor: "#A9CFC5",
+        tertiaryColor: "#F4F0E7",
+        tertiaryTextColor: "#4E4940",
+        tertiaryBorderColor: "#D8D1C3",
+        noteBkgColor: "#FFEEDD",
+        noteTextColor: "#472A00",
+        noteBorderColor: "#D9A45E",
+        actorBkg: "#FEFCF8",
+        actorBorder: "#2F6F62",
+        actorTextColor: "#1E1C19",
+        signalColor: "#2F6F62",
+        labelBoxBkgColor: "#FEFCF8",
+        labelBoxBorderColor: "#C9C6BE",
+        labelTextColor: "#1E1C19",
+      },
+    });
+  };
+
+  const MOCK_META = [
+    ["essays/quiet-web.md", "Field notes: the quiet web", "A personal folder of plain-text notes ages better than any hosted workspace.", ["essays", "small-web"], 1765000000],
+    ["architecture/sync-topology.md", "Sync topology & graph notes", "Only changed SHA-256 chunks replicate to S3 when the device is online.", ["architecture", "mermaid"], 1764900000],
+    ["essays/graphviz-for-writers.md", "Graphviz for writers", "Using DOT digraphs to map essay arguments before drafting prose.", ["diagrams", "graphviz"], 1764700000],
+    ["reading-log/autumn-reading-list.md", "Autumn reading list", "Notes on Stewart Brand, Robin Sloan, and vernacular software tools.", ["reading", "books"], 1764300000],
+    ["essays/plain-text-longevity.md", "Plain-text longevity", "Why UTF-8 files outlast every proprietary note database.", ["essays", "plain-text"], 1763500000],
+    ["architecture/local-first.md", "Local-first, by default", "The app opens a folder, not an account.", ["architecture", "sync"], 1762900000],
+  ];
+
+  const mockNotes = () => MOCK_META.map(([path, title, excerpt, tags, modified]) => ({
+    path,
+    title,
+    excerpt,
+    tags,
+    modified,
+    folder: path.includes("/") ? path.split("/")[0] : "",
+  }));
+
+  const mockInvoke = async (cmd, args) => {
+    if (cmd === "bootstrap") {
+      return { path: "C:/Users/you/Notes/Personal", name: "Personal", notes: mockNotes() };
+    }
+    if (cmd === "pick_vault") return null;
+    if (cmd === "read_note") {
+      if (!(args.path in MOCK_CONTENT)) throw new Error("Note not found");
+      return MOCK_CONTENT[args.path];
+    }
+    if (cmd === "save_note") {
+      MOCK_CONTENT[args.path] = args.content;
+      const note = mockNotes().find((n) => n.path === args.path);
+      if (note) note.modified = Math.floor(Date.now() / 1000);
+      return note || mockNotes()[0];
+    }
+    if (cmd === "create_note") {
+      const title = args.title || "Untitled";
+      const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled";
+      const folder = (args.folder || "").replace(/^\/|\/$/g, "");
+      let path = `${folder ? folder + "/" : ""}${base}.md`;
+      let n = 2;
+      while (path in MOCK_CONTENT) path = `${folder ? folder + "/" : ""}${base}-${n++}.md`;
+      MOCK_CONTENT[path] = `---\ntitle: ${title}\ntags: \ndate: \n---\n\n# ${title}\n\n`;
+      const note = { path, title, excerpt: "", tags: [], modified: Math.floor(Date.now() / 1000), folder };
+      return note;
+    }
+    if (cmd === "backlinks") {
+      const stem = args.path.split("/").pop().replace(/\.md$/i, "").toLowerCase();
+      const current = mockNotes().find((n) => n.path === args.path);
+      const title = current ? current.title.toLowerCase() : stem;
+      const out = [];
+      for (const [p, content] of Object.entries(MOCK_CONTENT)) {
+        if (p === args.path) continue;
+        const low = content.toLowerCase();
+        if (low.includes(`[[${stem}]]`) || low.includes(`[[${title}]]`)) {
+          const n = mockNotes().find((x) => x.path === p);
+          if (n) out.push({ path: n.path, title: n.title, excerpt: n.excerpt });
+        }
+      }
+      return out;
+    }
+    if (cmd === "read_asset") return args.path;
+    throw new Error(`Unknown mock command: ${cmd}`);
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* small helpers                                                      */
+  /* ------------------------------------------------------------------ */
+
+  const escapeHtml = (value) => String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  const stripFrontmatter = (text) => {
+    if (!text.startsWith("---")) return text;
+    const end = text.indexOf("\n---", 3);
+    if (end < 0) return text;
+    return text.slice(end + 4).replace(/^\s+/, "");
+  };
+
+  const formatDate = (seconds, withYear = true) => {
+    const d = new Date((seconds || Math.floor(Date.now() / 1000)) * 1000);
+    const opts = withYear
+      ? { month: "short", day: "numeric", year: "numeric" }
+      : { month: "short", day: "numeric" };
+    return new Intl.DateTimeFormat("en-US", opts).format(d);
+  };
+
+  const countWords = (text) => {
+    const clean = stripFrontmatter(text)
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`[^`]*`/g, " ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/[#>*_~\-]/g, " ");
+    return clean.split(/\s+/).filter(Boolean).length;
+  };
+
+  const readingMinutes = (words) => Math.max(1, Math.ceil(words / 200));
+
+  const icon = (name, cls = "") => `<span data-lucide="${name}"${cls ? ` class="${cls}"` : ""}></span>`;
+
+  const refreshIcons = () => {
+    if (window.lucide && lucide.createIcons) lucide.createIcons();
+  };
+
+  const toast = (message) => {
+    els.toast.textContent = message;
+    els.toast.classList.add("show");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
+  };
+
+  const noteByPath = (path) => state.notes.find((n) => n.path === path) || null;
+
+  const setSaveState = (text, muted = true) => {
+    els.saveState.textContent = text;
+    els.saveState.style.color = muted ? "" : "var(--teal)";
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* data / library                                                     */
+  /* ------------------------------------------------------------------ */
+
+  const applyVault = (vault) => {
+    state.vault = vault;
+    state.notes = vault.notes || [];
+    state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+    els.vaultName.textContent = vault.name || "Personal";
+    els.fileCount.textContent = `${state.notes.length} files`;
+    const path = (vault.path || "").replace(/\\/g, "/");
+    els.vaultPath.textContent = path ? `${path} · local` : "Local folder";
+    renderSidebar();
+    renderRecent();
+    if (state.current) {
+      const next = noteByPath(state.current.path);
+      if (next) state.current = next;
+    }
+  };
+
+  const folderNames = () => {
+    const names = new Set();
+    for (const note of state.notes) {
+      if (note.folder) names.add(note.folder);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  };
+
+  const renderSidebar = () => {
+    els.fileCount.textContent = `${state.notes.length} ${state.notes.length === 1 ? "file" : "files"}`;
+    const query = els.search.value.trim().toLowerCase();
+    const notes = query
+      ? state.notes.filter((n) => `${n.title} ${n.excerpt} ${(n.tags || []).join(" ")} ${n.path}`.toLowerCase().includes(query))
+      : state.notes;
+
+    if (!notes.length) {
+      els.folderTree.innerHTML = `<div class="empty" style="height:100px;font-size:14px">No notes found</div>`;
+      return;
+    }
+
+    if (query) {
+      els.folderTree.innerHTML = `<div class="folder-notes" style="margin-left:0">${notes.map(noteRow).join("")}</div>`;
+      bindNoteRows();
+      refreshIcons();
+      return;
+    }
+
+    const groups = new Map();
+    for (const note of notes) {
+      const key = note.folder || "";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(note);
+    }
+    const order = Array.from(groups.keys()).sort((a, b) => {
+      if (a === "") return 1;
+      if (b === "") return -1;
+      return a.localeCompare(b);
+    });
+
+    els.folderTree.innerHTML = order.map((folder) => {
+      if (!folder) {
+        return `<div class="folder-notes" style="margin-left:0">${groups.get("").map(noteRow).join("")}</div>`;
+      }
+      const open = state.openFolders.has(folder);
+      return `<div class="folder-group">
+        <button class="folder-row ${open ? "" : "closed"}" data-folder="${escapeHtml(folder)}">
+          ${icon("folder")}
+          <span class="folder-name">${escapeHtml(folder)}/</span>
+          <span class="chev">${icon("chevron-down")}</span>
+        </button>
+        ${open ? `<div class="folder-notes">${groups.get(folder).map(noteRow).join("")}</div>` : ""}
+      </div>`;
+    }).join("");
+
+    $$(".folder-row", els.folderTree).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const folder = btn.dataset.folder;
+        if (state.openFolders.has(folder)) state.openFolders.delete(folder);
+        else state.openFolders.add(folder);
+        renderSidebar();
+      });
+    });
+    bindNoteRows();
+    refreshIcons();
+  };
+
+  const noteRow = (note) => {
+    const active = state.current && state.current.path === note.path;
+    return `<button class="note-row ${active ? "active" : ""}" data-path="${escapeHtml(note.path)}" title="${escapeHtml(note.title)}">
+      ${icon("file-text")}
+      <span class="note-title">${escapeHtml(note.title)}</span>
+      ${active ? '<span class="active-dot"></span>' : ""}
+    </button>`;
+  };
+
+  const bindNoteRows = () => {
+    $$(".note-row", els.folderTree).forEach((btn) => {
+      btn.addEventListener("click", () => openNote(btn.dataset.path));
+    });
+  };
+
+  const renderRecent = () => {
+    const recent = state.notes.slice(0, 5);
+    els.recentList.innerHTML = recent.map((note) => `
+      <button class="recent-row" data-path="${escapeHtml(note.path)}">
+        <span class="recent-title">${escapeHtml(note.title)}</span>
+        <span class="recent-date">${formatDate(note.modified, false)}</span>
+      </button>
+    `).join("");
+    $$(".recent-row", els.recentList).forEach((btn) => {
+      btn.addEventListener("click", () => openNote(btn.dataset.path));
+    });
+  };
+
+  const renderCrumbs = () => {
+    if (!state.current) {
+      els.crumbs.innerHTML = `<span class="current">No note selected</span>`;
+      return;
+    }
+    const parts = state.current.path.split("/");
+    const folderParts = parts.slice(0, -1);
+    const out = [`<span class="crumb">Personal</span>`];
+    for (const part of folderParts) {
+      out.push(`<span class="sep">›</span><span class="crumb">${escapeHtml(part)}</span>`);
+    }
+    out.push(`<span class="sep">›</span><span class="crumb current">${escapeHtml(parts[parts.length - 1])}</span>`);
+    els.crumbs.innerHTML = out.join("");
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* editor / preview                                                   */
+  /* ------------------------------------------------------------------ */
+
+  const initEditor = () => {
+    state.editor = CodeMirror(els.editorHost, {
+      value: "",
+      mode: "markdown",
+      theme: "mdstudio",
+      lineNumbers: true,
+      lineWrapping: true,
+      styleActiveLine: true,
+      tabSize: 2,
+      extraKeys: {
+        Enter: "newlineAndIndentContinueMarkdownList",
+        "Ctrl-S": () => saveNow(),
+        "Cmd-S": () => saveNow(),
+      },
+    });
+    state.editor.on("change", () => {
+      if (state.suppressEditorChange) return;
+      state.content = state.editor.getValue();
+      state.dirty = true;
+      setSaveState("Unsaved changes", false);
+      scheduleSave();
+      updateStatus();
+      if (state.mode === "split") schedulePreview();
+      if (state.mode === "source") renderOutlineFromContent();
+    });
+    state.editor.on("cursorActivity", updateStatus);
+  };
+
+  const setEditorContent = (content) => {
+    state.suppressEditorChange = true;
+    state.editor.setValue(content);
+    state.editor.clearHistory();
+    state.suppressEditorChange = false;
+    state.editor.setCursor({ line: 0, ch: 0 });
+    updateStatus();
+  };
+
+  const updateStatus = () => {
+    const doc = state.content || "";
+    const words = countWords(doc);
+    els.wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
+    els.readTime.textContent = `${readingMinutes(words)} min read`;
+    if (state.mode === "source" && state.editor) {
+      const cur = state.editor.getCursor();
+      els.lineCol.textContent = `Ln ${cur.line + 1}, Col ${cur.ch + 1}`;
+    } else {
+      els.lineCol.textContent = state.mode === "split" ? "Split view" : "Rendered view";
+    }
+  };
+
+  const scheduleSave = () => {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(saveNow, 700);
+  };
+
+  const saveNow = async () => {
+    if (!state.current || !state.dirty || state.saving) return;
+    clearTimeout(state.saveTimer);
+    state.saving = true;
+    setSaveState("Saving…");
+    try {
+      const meta = await invoke("save_note", { path: state.current.path, content: state.content });
+      state.current = { ...state.current, ...meta };
+      const idx = state.notes.findIndex((n) => n.path === meta.path);
+      if (idx >= 0) state.notes[idx] = { ...state.notes[idx], ...meta };
+      state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+      state.dirty = false;
+      setSaveState("Saved locally");
+      renderSidebar();
+      renderRecent();
+      renderCrumbs();
+    } catch (err) {
+      setSaveState("Save failed", false);
+      toast(`Could not save: ${err}`);
+    } finally {
+      state.saving = false;
+    }
+  };
+
+  const ensureSaved = async () => {
+    if (state.dirty) await saveNow();
+  };
+
+  const openNote = async (path) => {
+    if (!path) return;
+    if (state.current && state.current.path === path) {
+      setMode(state.mode);
+      return;
+    }
+    await ensureSaved();
+    const note = noteByPath(path);
+    if (!note) return;
+    try {
+      setSaveState("Opening…");
+      const content = await invoke("read_note", { path });
+      state.current = note;
+      state.content = content;
+      state.dirty = false;
+      state.openFolders.add(note.folder || "");
+      setEditorContent(content);
+      renderSidebar();
+      renderRecent();
+      renderCrumbs();
+      renderDocMeta();
+      setSaveState("Saved locally");
+      state.backlinkToken++;
+      loadBacklinks(path, state.backlinkToken);
+      if (state.mode === "source") renderOutlineFromContent();
+      else await renderPreview();
+      setMode(state.mode);
+    } catch (err) {
+      setSaveState("Open failed", false);
+      toast(`Could not open note: ${err}`);
+    }
+  };
+
+  const renderDocMeta = () => {
+    if (!state.current) {
+      els.docMeta.innerHTML = "";
+      return;
+    }
+    const note = state.current;
+    const tags = note.tags || [];
+    const words = countWords(state.content);
+    els.docMeta.innerHTML = `
+      <span class="date">${formatDate(note.modified || Math.floor(Date.now() / 1000))}</span>
+      <span class="meta-sep">·</span>
+      <span>${readingMinutes(words)} min read</span>
+      <span class="meta-sep">·</span>
+      ${tags.slice(0, 3).map((tag, i) => `<span class="tag ${i === 0 ? "amber" : ""}">#${escapeHtml(tag)}</span>`).join("")}
+      <span class="meta-right">${state.mode === "split" ? "SPLIT" : "RENDERED"}</span>
+    `;
+  };
+
+  const decorateWikiLinks = () => {
+    const walker = document.createTreeWalker(els.rendered, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement;
+      if (!parent || parent.closest("pre, code, a")) continue;
+      if (/\[\[[^\]]+\]\]/.test(node.nodeValue)) nodes.push(node);
+    }
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      const fragment = document.createDocumentFragment();
+      let last = 0;
+      const re = /\[\[([^\]]+)\]\]/g;
+      let match;
+      while ((match = re.exec(text))) {
+        if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+        const a = document.createElement("a");
+        a.href = "#";
+        a.className = "wiki-link";
+        a.dataset.wiki = match[1].trim();
+        a.textContent = match[1].trim();
+        fragment.appendChild(a);
+        last = match.index + match[0].length;
+      }
+      if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(fragment, node);
+    }
+    $$(".wiki-link", els.rendered).forEach((link) => {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        const target = link.dataset.wiki.toLowerCase();
+        const note = state.notes.find((n) => {
+          const stem = n.path.split("/").pop().replace(/\.md$/i, "").toLowerCase();
+          return stem === target || n.title.toLowerCase() === target;
+        });
+        if (note) openNote(note.path);
+        else toast(`No note named “${link.dataset.wiki}”`);
+      });
+    });
+  };
+
+  const wrapImages = () => {
+    $$("img", els.rendered).forEach((img) => {
+      if (img.closest("figure")) return;
+      const alt = img.getAttribute("alt") || "";
+      const figure = document.createElement("figure");
+      img.replaceWith(figure);
+      figure.appendChild(img);
+      if (alt) {
+        const caption = document.createElement("figcaption");
+        caption.textContent = alt;
+        figure.appendChild(caption);
+      }
+    });
+  };
+
+  const renderPreview = async () => {
+    const token = ++state.renderToken;
+    if (!state.current) return;
+    renderDocMeta();
+    const source = stripFrontmatter(state.content);
+    let html = marked.parse(source, { gfm: true, breaks: false });
+    html = DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      ADD_ATTR: ["target", "rel"],
+    });
+    els.rendered.innerHTML = html;
+    $$("a[href^='http']", els.rendered).forEach((a) => {
+      a.target = "_blank";
+      a.rel = "noreferrer noopener";
+    });
+    $$("input[type='checkbox']", els.rendered).forEach((input) => { input.disabled = true; });
+    wrapImages();
+    decorateWikiLinks();
+    decorateHeadings();
+    renderDiagramInspector();
+    await decorateDiagrams(token);
+    if (token !== state.renderToken) return;
+    await resolveImages(token);
+  };
+
+  const decorateHeadings = () => {
+    const used = new Set();
+    const headings = $$("h1,h2,h3", els.rendered);
+    const outline = [];
+    headings.forEach((heading) => {
+      let base = heading.textContent.toLowerCase()
+        .replace(/[^\w\s-]/g, "")
+        .trim().replace(/\s+/g, "-");
+      if (!base) base = "section";
+      let id = base;
+      let n = 2;
+      while (used.has(id)) id = `${base}-${n++}`;
+      used.add(id);
+      heading.id = id;
+      outline.push({ level: Number(heading.tagName.slice(1)), text: heading.textContent, id });
+    });
+    renderOutline(outline);
+  };
+
+  const renderOutline = (items) => {
+    if (!items.length) {
+      els.outline.innerHTML = `<div class="no-backlinks">No headings</div>`;
+      return;
+    }
+    els.outline.innerHTML = items.map((item) => `
+      <a href="#${escapeHtml(item.id)}" class="level-${item.level}" data-id="${escapeHtml(item.id)}">${escapeHtml(item.text)}</a>
+    `).join("");
+    $$("a", els.outline).forEach((a) => {
+      a.addEventListener("click", (event) => {
+        event.preventDefault();
+        const el = document.getElementById(a.dataset.id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  };
+
+  const renderOutlineFromContent = () => {
+    const lines = stripFrontmatter(state.content).split("\n");
+    const items = [];
+    let inFence = false;
+    for (const line of lines) {
+      if (line.trim().startsWith("```")) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      const m = /^(#{1,3})\s+(.+)$/.exec(line);
+      if (m) items.push({ level: m[1].length, text: m[2].replace(/[#*_`]/g, ""), id: "" });
+    }
+    if (!items.length) {
+      els.outline.innerHTML = `<div class="no-backlinks">No headings</div>`;
+      return;
+    }
+    els.outline.innerHTML = items.map((item) => `<span class="outline-static level-${item.level}">${escapeHtml(item.text)}</span>`).join("");
+  };
+
+  const renderDiagramInspector = () => {
+    const match = /```(mermaid|dot|graphviz|gv)\s*\n([\s\S]*?)```/i.exec(state.content);
+    if (!match) {
+      els.diagramLang.textContent = "—";
+      els.diagramSource.textContent = "No diagram in this note.";
+      return;
+    }
+    const lang = match[1].toLowerCase() === "gv" ? "graphviz" : match[1].toLowerCase();
+    els.diagramLang.textContent = lang;
+    els.diagramSource.textContent = match[2].trim();
+  };
+
+  const decorateDiagrams = async (token) => {
+    const codes = $$("pre > code", els.rendered);
+    let index = 0;
+    for (const code of codes) {
+      const cls = code.className || "";
+      const m = /language-(mermaid|dot|graphviz|gv)/i.exec(cls);
+      if (!m) continue;
+      const lang = m[1].toLowerCase() === "gv" ? "graphviz" : m[1].toLowerCase();
+      const source = code.textContent;
+      const pre = code.parentElement;
+      const figure = document.createElement("figure");
+      figure.className = "diagram-block";
+      figure.innerHTML = `
+        <div class="diagram-head">
+          ${icon(lang === "mermaid" ? "workflow" : "git-branch")}
+          <span>${lang === "mermaid" ? "MERMAID" : "GRAPHVIZ"} · DIAGRAM</span>
+          <span class="diagram-engine">${lang === "mermaid" ? "flowchart" : "dot"}</span>
+        </div>
+        <div class="diagram-canvas"><div class="diagram-loading">Rendering diagram…</div></div>
+      `;
+      pre.replaceWith(figure);
+      const canvas = $(".diagram-canvas", figure);
+      const id = `mmd-${Date.now()}-${index++}`;
+      try {
+        if (lang === "mermaid") {
+          const result = await mermaid.render(id, source);
+          if (token !== state.renderToken) return;
+          canvas.innerHTML = DOMPurify.sanitize(result.svg, {
+            USE_PROFILES: { svg: true, svgFilters: true },
+            ADD_TAGS: ["style"],
+            ADD_ATTR: ["style"],
+          });
+        } else {
+          const viz = new Viz();
+          const svg = await viz.renderString(source, { engine: "dot" });
+          if (token !== state.renderToken) return;
+          canvas.innerHTML = DOMPurify.sanitize(svg, {
+            USE_PROFILES: { svg: true, svgFilters: true },
+            ADD_TAGS: ["style"],
+            ADD_ATTR: ["style"],
+          });
+        }
+      } catch (err) {
+        if (token !== state.renderToken) return;
+        canvas.innerHTML = `<pre class="diagram-error">${escapeHtml(err && err.message ? err.message : String(err))}</pre>`;
+      }
+    }
+    refreshIcons();
+  };
+
+  const resolveImages = async (token) => {
+    const images = $$("img", els.rendered);
+    for (const img of images) {
+      const src = img.getAttribute("src");
+      if (!src || /^(https?:|data:|asset:|blob:)/i.test(src)) continue;
+      try {
+        const data = await invoke("read_asset", { path: src });
+        if (token !== state.renderToken) return;
+        img.src = data;
+      } catch {
+        img.remove();
+      }
+    }
+  };
+
+  const schedulePreview = () => {
+    clearTimeout(state.previewTimer);
+    state.previewTimer = setTimeout(() => {
+      if (state.mode === "split") renderPreview();
+    }, 420);
+  };
+
+  const setMode = (mode) => {
+    if (!["source", "rendered", "split"].includes(mode)) return;
+    state.mode = mode;
+    app.dataset.mode = mode;
+    $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    if (mode === "source") {
+      renderOutlineFromContent();
+      setTimeout(() => state.editor && state.editor.refresh(), 0);
+    } else {
+      renderPreview();
+    }
+    updateStatus();
+    renderDocMeta();
+  };
+
+  const loadBacklinks = async (path, token) => {
+    try {
+      const links = await invoke("backlinks", { path });
+      if (token !== state.backlinkToken) return;
+      els.backlinkCount.textContent = links.length;
+      if (!links.length) {
+        els.backlinks.innerHTML = `<div class="no-backlinks">No backlinks yet.</div>`;
+        return;
+      }
+      els.backlinks.innerHTML = links.map((link) => `
+        <button class="backlink" data-path="${escapeHtml(link.path)}">
+          <span class="backlink-title">${escapeHtml(link.title)}</span>
+          <span class="backlink-excerpt">${escapeHtml(link.excerpt)}</span>
+        </button>
+      `).join("");
+      $$(".backlink", els.backlinks).forEach((btn) => {
+        btn.addEventListener("click", () => openNote(btn.dataset.path));
+      });
+    } catch {
+      els.backlinks.innerHTML = `<div class="no-backlinks">Backlinks unavailable.</div>`;
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* width drag                                                         */
+  /* ------------------------------------------------------------------ */
+
+  const clampWidth = (width) => {
+    const max = Math.max(560, Math.min(1120, els.previewPane.clientWidth - 70));
+    return Math.max(540, Math.min(max, Math.round(width)));
+  };
+
+  const applyWidth = (width, persist = true) => {
+    state.width = clampWidth(width);
+    document.documentElement.style.setProperty("--reading-width", `${state.width}px`);
+    els.widthBadge.textContent = `${state.width} px`;
+    els.widthGrip.setAttribute("aria-valuenow", String(state.width));
+    els.widthGrip.setAttribute("aria-valuemin", "540");
+    els.widthGrip.setAttribute("aria-valuemax", "1120");
+    if (persist) localStorage.setItem("mdstudio.readingWidth", String(state.width));
+  };
+
+  const setupWidthDrag = () => {
+    const saved = Number(localStorage.getItem("mdstudio.readingWidth") || 760);
+    applyWidth(saved, false);
+
+    els.widthGrip.addEventListener("pointerdown", (event) => {
+      if (state.mode !== "rendered") return;
+      event.preventDefault();
+      state.dragging = true;
+      state.dragStartX = event.clientX;
+      state.dragStartWidth = els.paper.getBoundingClientRect().width;
+      els.widthGrip.classList.add("dragging");
+      els.widthBadge.classList.add("show");
+      els.widthGrip.setPointerCapture(event.pointerId);
+    });
+
+    els.widthGrip.addEventListener("pointermove", (event) => {
+      if (!state.dragging) return;
+      const dx = event.clientX - state.dragStartX;
+      applyWidth(state.dragStartWidth + dx * 2, false);
+    });
+
+    const stop = () => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      els.widthGrip.classList.remove("dragging");
+      applyWidth(state.width, true);
+      setTimeout(() => els.widthBadge.classList.remove("show"), 550);
+    };
+    els.widthGrip.addEventListener("pointerup", stop);
+    els.widthGrip.addEventListener("pointercancel", stop);
+
+    els.widthGrip.addEventListener("dblclick", () => {
+      applyWidth(760, true);
+      toast("Reading width reset to 760 px");
+    });
+
+    window.addEventListener("resize", () => applyWidth(state.width, false));
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* UI bindings                                                        */
+  /* ------------------------------------------------------------------ */
+
+  const openNewNoteModal = () => new Promise((resolve) => {
+    const modal = $("#noteModal");
+    const input = $("#noteTitleInput");
+    const create = $("#noteCreate");
+    const cancel = $("#noteCancel");
+    if (!modal || !input || !create || !cancel) {
+      resolve(window.prompt("New note title", "Untitled note"));
+      return;
+    }
+    modal.hidden = false;
+    input.value = "Untitled note";
+    setTimeout(() => { input.focus(); input.select(); }, 20);
+
+    const finish = (value) => {
+      modal.hidden = true;
+      input.removeEventListener("keydown", onKey);
+      create.removeEventListener("click", onCreate);
+      cancel.removeEventListener("click", onCancel);
+      modal.removeEventListener("pointerdown", onBackdrop);
+      resolve(value);
+    };
+    const onCreate = () => finish(input.value.trim());
+    const onCancel = () => finish(null);
+    const onKey = (event) => {
+      if (event.key === "Enter") { event.preventDefault(); onCreate(); }
+      if (event.key === "Escape") { event.preventDefault(); onCancel(); }
+    };
+    const onBackdrop = (event) => { if (event.target === modal) onCancel(); };
+    input.addEventListener("keydown", onKey);
+    create.addEventListener("click", onCreate);
+    cancel.addEventListener("click", onCancel);
+    modal.addEventListener("pointerdown", onBackdrop);
+  });
+
+  const bindUI = () => {
+    $("#viewToggle").addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-mode]");
+      if (btn) setMode(btn.dataset.mode);
+    });
+
+    els.search.addEventListener("input", renderSidebar);
+    els.search.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        els.search.value = "";
+        els.search.blur();
+        renderSidebar();
+      }
+    });
+
+    els.vaultBtn.addEventListener("click", async () => {
+      try {
+        const vault = await invoke("pick_vault");
+        if (!vault) return;
+        state.current = null;
+        applyVault(vault);
+        const featured = vault.notes.find((n) => /(^|\/)quiet-web\.md$/i.test(n.path)) || vault.notes[0];
+        if (featured) await openNote(featured.path);
+        else {
+          els.crumbs.innerHTML = `<span class="current">Empty vault</span>`;
+          els.rendered.innerHTML = `<div class="empty">This folder has no Markdown notes.<small>Create a note to get started.</small></div>`;
+          els.docMeta.innerHTML = "";
+        }
+        toast(`Opened ${vault.name}`);
+      } catch (err) {
+        toast(`Could not open folder: ${err}`);
+      }
+    });
+
+    els.newNoteBtn.addEventListener("click", async () => {
+      const title = await openNewNoteModal();
+      if (!title || !title.trim()) return;
+      try {
+        const folder = state.current && state.current.folder ? state.current.folder : "essays";
+        const note = await invoke("create_note", { folder, title: title.trim() });
+        state.notes.push(note);
+        state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+        state.openFolders.add(folder);
+        renderSidebar();
+        renderRecent();
+        await openNote(note.path);
+      } catch (err) {
+        toast(`Could not create note: ${err}`);
+      }
+    });
+
+    els.syncBtn.addEventListener("click", () => {
+      toast("This build stores notes locally. S3 / OSS sync is in the design doc, not enabled yet.");
+    });
+
+    window.addEventListener("keydown", (event) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod) return;
+      if (event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        els.search.focus();
+        els.search.select();
+      }
+      if (event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveNow();
+      }
+      if (event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        setMode(state.mode === "source" ? "rendered" : "source");
+      }
+    });
+
+    window.addEventListener("blur", () => saveNow());
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* boot                                                               */
+  /* ------------------------------------------------------------------ */
+
+  const boot = async () => {
+    bindUI();
+    initEditor();
+    setupWidthDrag();
+    initMermaid();
+    refreshIcons();
+    setMode("rendered");
+    try {
+      const vault = await invoke("bootstrap");
+      applyVault(vault);
+      if (vault.notes.length) {
+        const featured = vault.notes.find((n) => /(^|\/)quiet-web\.md$/i.test(n.path)) || vault.notes[0];
+        await openNote(featured.path);
+      } else {
+        els.rendered.innerHTML = `<div class="empty">No notes yet.<small>Open a folder or create a note.</small></div>`;
+      }
+    } catch (err) {
+      setSaveState("Startup failed", false);
+      els.rendered.innerHTML = `<div class="empty">Could not open the vault.<small>${escapeHtml(String(err))}</small></div>`;
+    }
+    refreshIcons();
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

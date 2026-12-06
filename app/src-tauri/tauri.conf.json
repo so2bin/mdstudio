@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MD Studio",
+  "version": "0.1.0",
+  "identifier": "com.mdstudio.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "MD Studio",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1080,
+        "minHeight": 700,
+        "center": true,
+        "resizable": true,
+        "theme": "Light",
+        "backgroundColor": "#F7F3EA",
+        "dragDropEnabled": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/256x256.png",
+      "icons/512x512.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "A local-first Markdown reading and writing workspace",
+    "longDescription": "MD Studio is a calm, local-first Markdown editor with a three-column workspace, Mermaid and Graphviz rendering, and an adjustable reading width.",
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
+  }
+}
