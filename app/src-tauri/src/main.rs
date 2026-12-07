@@ -27,6 +27,7 @@ struct VaultInfo {
     path: String,
     name: String,
     notes: Vec<NoteMeta>,
+    folders: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -37,7 +38,13 @@ struct Backlink {
 }
 
 fn to_slash(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
+    let mut value = path.to_string_lossy().replace('\\', "/");
+    if let Some(rest) = value.strip_prefix("//?/UNC/") {
+        value = format!("//{rest}");
+    } else if let Some(rest) = value.strip_prefix("//?/") {
+        value = rest.to_string();
+    }
+    value
 }
 
 fn is_safe_relative(rel: &str) -> bool {
@@ -176,18 +183,41 @@ fn walk_notes(vault: &Path, dir: &Path, out: &mut Vec<NoteMeta>) {
     }
 }
 
+fn walk_folders(vault: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let Ok(ft) = entry.file_type() else { continue };
+        if !ft.is_dir() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with('.') || name == "assets" || name == "node_modules" || name == "target" {
+            continue;
+        }
+        let path = entry.path();
+        if let Ok(rel) = path.strip_prefix(vault) {
+            out.push(to_slash(rel));
+        }
+        walk_folders(vault, &path, out);
+    }
+}
+
 fn vault_info(vault: &Path) -> Result<VaultInfo, String> {
     let canon = vault.canonicalize().map_err(|e| e.to_string())?;
     let mut notes = Vec::new();
     walk_notes(&canon, &canon, &mut notes);
     notes.sort_by(|a, b| b.modified.cmp(&a.modified));
+    let mut folders = Vec::new();
+    walk_folders(&canon, &canon, &mut folders);
+    folders.sort();
     let name = canon
         .file_name()
         .and_then(|s| s.to_str())
         .filter(|s| !s.is_empty())
         .unwrap_or("Personal")
         .to_string();
-    Ok(VaultInfo { path: to_slash(&canon), name, notes })
+    Ok(VaultInfo { path: to_slash(&canon), name, notes, folders })
 }
 
 fn write_if_missing(path: &Path, content: &str) {
@@ -419,6 +449,84 @@ async fn pick_vault(state: State<'_, AppState>) -> Result<Option<VaultInfo>, Str
 }
 
 #[tauri::command]
+fn open_vault(state: State<'_, AppState>, path: String) -> Result<VaultInfo, String> {
+    let dir = PathBuf::from(path);
+    if !dir.is_dir() {
+        return Err("That folder does not exist".into());
+    }
+    let info = vault_info(&dir)?;
+    let mut guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    *guard = Some(dir);
+    Ok(info)
+}
+
+#[tauri::command]
+fn get_vault(state: State<'_, AppState>) -> Result<VaultInfo, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.clone();
+    vault_info(&vault)
+}
+
+#[tauri::command]
+fn create_folder(state: State<'_, AppState>, folder: String) -> Result<(), String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let rel = folder.trim().trim_matches('/');
+    if rel.is_empty() || !is_safe_relative(rel) {
+        return Err("Enter a folder name without slashes or '..'".into());
+    }
+    let target = vault.join(rel);
+    fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+    let canon = target.canonicalize().map_err(|e| e.to_string())?;
+    if !canon.starts_with(&vault) {
+        return Err("Folder escapes the vault".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn delete_note(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_path(&vault, &path)?;
+    if target.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false) {
+        fs::remove_file(target).map_err(|e| e.to_string())
+    } else {
+        Err("Only Markdown notes can be deleted here".into())
+    }
+}
+
+#[tauri::command]
+fn move_note(state: State<'_, AppState>, path: String, folder: String) -> Result<NoteMeta, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let src = safe_path(&vault, &path)?;
+    let folder = folder.trim().trim_matches('/');
+    if folder.is_empty() || !is_safe_relative(folder) {
+        return Err("Invalid target folder".into());
+    }
+    let dest_dir = vault.join(folder);
+    let dest_dir = dest_dir.canonicalize().map_err(|_| "Target folder does not exist")?;
+    if !dest_dir.starts_with(&vault) || !dest_dir.is_dir() {
+        return Err("Target folder is outside the vault".into());
+    }
+    if src.parent() == Some(dest_dir.as_path()) {
+        let content = fs::read_to_string(&src).map_err(|e| e.to_string())?;
+        return Ok(note_meta(&vault, &src, &content));
+    }
+    let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("untitled");
+    let mut dest = dest_dir.join(src.file_name().ok_or("Invalid file name")?);
+    let mut n = 2;
+    while dest.exists() {
+        dest = dest_dir.join(format!("{stem}-{n}.md"));
+        n += 1;
+    }
+    fs::rename(&src, &dest).map_err(|e| e.to_string())?;
+    let content = fs::read_to_string(&dest).map_err(|e| e.to_string())?;
+    Ok(note_meta(&vault, &dest, &content))
+}
+
+#[tauri::command]
 fn read_note(state: State<'_, AppState>, path: String) -> Result<String, String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
@@ -536,6 +644,11 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             pick_vault,
+            open_vault,
+            get_vault,
+            create_folder,
+            delete_note,
+            move_note,
             read_note,
             save_note,
             create_note,

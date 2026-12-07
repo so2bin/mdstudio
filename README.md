@@ -10,7 +10,10 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 - **Local vault** — open any folder of Markdown files, or start with the bundled sample vault.
 - **Three views** — rendered reading view, CodeMirror source editor, and a side-by-side split view.
-- **Adjustable reading width** — drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 760 px.
+- **Adjustable reading width** — the default reading column is 880 px. Drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 880 px.
+- **Folder workspace** — create folders, drag notes between folders, right-click a note to delete it, and switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
+- **Themes** — Paper, Sepia, and Night palettes, remembered between launches.
+- **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents.
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
 - **Outline** — heading navigation generated from the document.
@@ -19,15 +22,17 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ![Source and rendered split view](docs/screenshots/split.png)
 
+![Night theme](docs/screenshots/night.png)
+
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.0](https://github.com/so2bin/mdstudio/releases/tag/v0.1.0). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.1](https://github.com/so2bin/mdstudio/releases/tag/v0.1.1). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 
 This is the **PC desktop implementation** of the Stitch design draft. The design and architecture notes live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`design/stitch/`](design/stitch/).
 
-Implemented: local folder vault, source/rendered/split editor, Mermaid, Graphviz, outline, backlinks, wiki links, adjustable reading width, autosave, sample vault.
+Implemented: local folder vault, source/rendered/split editor, independent scrolling, folder creation, note drag-and-drop, right-click delete, vault switcher, Paper/Sepia/Night themes, Mermaid, Graphviz, outline, backlinks, wiki links, adjustable reading width, autosave, sample vault.
 
 Not enabled in this build: S3 / OSS remote sync, encrypted revision manifests, mobile clients, and collaborative editing. The UI currently reports **Local vault** rather than pretending a remote sync is active. The planned storage and sync design is documented in [`docs/DESIGN.md`](docs/DESIGN.md).
 
@@ -87,7 +92,7 @@ The visual system comes from a Stitch draft: warm paper `#F7F3EA`, ink `#1E1C19`
 
 MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直接打开磁盘上的 `.md` 文件夹，不上传、不绑定账号；支持源码编辑、渲染阅读、左右分栏，以及 Mermaid / Graphviz 图表。
 
-渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px），松开后自动记住，双击恢复 760 px。这个交互是这一版桌面应用的重点。
+渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px，默认 880 px），松开后自动记住，双击恢复 880 px。这一版还加入了 Paper / Sepia / Night 主题切换、文件夹新建、笔记拖拽移动、右键删除、Vault 切换菜单，并修复了长文档在源码与渲染视图中的滚动问题。
 
 当前版本聚焦 PC 桌面端，S3 / OSS 同步、移动端和协作编辑尚未启用。设计文档在 [`docs/DESIGN.md`](docs/DESIGN.md)。
 
@@ -98,3 +103,5 @@ Sample photograph by Nick Morrison on Unsplash. See [`CREDITS.md`](CREDITS.md) f
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+

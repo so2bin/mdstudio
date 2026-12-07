@@ -11,3 +11,4 @@ cua/
 .playwright-mcp/
 node_modules/
 *.log
+app/.cdp/

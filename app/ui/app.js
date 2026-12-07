@@ -12,10 +12,17 @@
     vaultName: $("#vaultName"),
     vaultPath: $("#vaultPath"),
     fileCount: $("#fileCount"),
+    vaultMenu: $("#vaultMenu"),
+    vaultMenuList: $("#vaultMenuList"),
+    openVaultBtn: $("#openVaultBtn"),
     search: $("#searchInput"),
     folderTree: $("#folderTree"),
     recentList: $("#recentList"),
     newNoteBtn: $("#newNoteBtn"),
+    newFolderBtn: $("#newFolderBtn"),
+    themeBtn: $("#themeBtn"),
+    themeMenu: $("#themeMenu"),
+    contextMenu: $("#contextMenu"),
     crumbs: $("#crumbs"),
     saveState: $("#saveState"),
     viewToggle: $("#viewToggle"),
@@ -43,9 +50,16 @@
   const state = {
     vault: null,
     notes: [],
+    folders: [],
     current: null,
     content: "",
     mode: "rendered",
+    theme: localStorage.getItem("mdstudio.theme") || "paper",
+    vaultHistory: (() => {
+      try { return JSON.parse(localStorage.getItem("mdstudio.vaultHistory") || "[]"); }
+      catch { return []; }
+    })(),
+    contextPath: null,
     openFolders: new Set(["essays", "architecture"]),
     dirty: false,
     saving: false,
@@ -54,10 +68,10 @@
     editor: null,
     saveTimer: null,
     previewTimer: null,
-    width: 760,
+    width: 880,
     dragging: false,
     dragStartX: 0,
-    dragStartWidth: 760,
+    dragStartWidth: 880,
     toastTimer: null,
   };
 
@@ -266,20 +280,58 @@
     ["architecture/local-first.md", "Local-first, by default", "The app opens a folder, not an account.", ["architecture", "sync"], 1762900000],
   ];
 
-  const mockNotes = () => MOCK_META.map(([path, title, excerpt, tags, modified]) => ({
-    path,
-    title,
-    excerpt,
-    tags,
-    modified,
-    folder: path.includes("/") ? path.split("/")[0] : "",
-  }));
+  const MOCK_FOLDERS = new Set(["architecture", "essays", "reading-log", "daily"]);
+  const MOCK_DELETED = new Set();
+
+  const mockNotes = () => MOCK_META
+    .filter(([path]) => !MOCK_DELETED.has(path))
+    .map(([path, title, excerpt, tags, modified]) => ({
+      path,
+      title,
+      excerpt,
+      tags,
+      modified,
+      folder: path.includes("/") ? path.split("/").slice(0, -1).join("/") : "",
+    }));
+
+  const mockVault = () => ({
+    path: "C:/Users/you/Notes/Personal",
+    name: "Personal",
+    notes: mockNotes(),
+    folders: Array.from(MOCK_FOLDERS).sort(),
+  });
 
   const mockInvoke = async (cmd, args) => {
-    if (cmd === "bootstrap") {
-      return { path: "C:/Users/you/Notes/Personal", name: "Personal", notes: mockNotes() };
+    if (cmd === "bootstrap" || cmd === "get_vault" || cmd === "open_vault") {
+      return mockVault();
     }
     if (cmd === "pick_vault") return null;
+    if (cmd === "create_folder") {
+      const folder = (args.folder || "").trim().replace(/^\/|\/$/g, "");
+      if (!folder) throw new Error("Folder name is required");
+      MOCK_FOLDERS.add(folder);
+      return null;
+    }
+    if (cmd === "delete_note") {
+      if (!(args.path in MOCK_CONTENT)) throw new Error("Note not found");
+      delete MOCK_CONTENT[args.path];
+      MOCK_DELETED.add(args.path);
+      return null;
+    }
+    if (cmd === "move_note") {
+      const row = MOCK_META.find(([p]) => p === args.path);
+      if (!row) throw new Error("Note not found");
+      const folder = (args.folder || "").trim().replace(/^\/|\/$/g, "");
+      const base = args.path.split("/").pop();
+      let target = `${folder ? folder + "/" : ""}${base}`;
+      let n = 2;
+      while (target in MOCK_CONTENT) target = `${folder ? folder + "/" : ""}${base.replace(/\.md$/i, "")}-${n++}.md`;
+      MOCK_CONTENT[target] = MOCK_CONTENT[args.path];
+      delete MOCK_CONTENT[args.path];
+      row[0] = target;
+      MOCK_DELETED.delete(target);
+      return mockNotes().find((note) => note.path === target);
+    }
     if (cmd === "read_note") {
       if (!(args.path in MOCK_CONTENT)) throw new Error("Note not found");
       return MOCK_CONTENT[args.path];
@@ -298,8 +350,9 @@
       let n = 2;
       while (path in MOCK_CONTENT) path = `${folder ? folder + "/" : ""}${base}-${n++}.md`;
       MOCK_CONTENT[path] = `---\ntitle: ${title}\ntags: \ndate: \n---\n\n# ${title}\n\n`;
-      const note = { path, title, excerpt: "", tags: [], modified: Math.floor(Date.now() / 1000), folder };
-      return note;
+      const modified = Math.floor(Date.now() / 1000);
+      MOCK_META.push([path, title, "", [], modified]);
+      return { path, title, excerpt: "", tags: [], modified, folder };
     }
     if (cmd === "backlinks") {
       const stem = args.path.split("/").pop().replace(/\.md$/i, "").toLowerCase();
@@ -372,6 +425,30 @@
 
   const noteByPath = (path) => state.notes.find((n) => n.path === path) || null;
 
+  const rememberVault = (vault) => {
+    if (!vault || !vault.path) return;
+    const entry = { path: vault.path, name: vault.name || "Vault" };
+    state.vaultHistory = [entry, ...state.vaultHistory.filter((v) => v.path !== entry.path)].slice(0, 6);
+    localStorage.setItem("mdstudio.vaultHistory", JSON.stringify(state.vaultHistory));
+  };
+
+  const featuredNote = (notes) => notes.find((n) => /(^|\/)quiet-web\.md$/i.test(n.path)) || notes[0];
+
+  const refreshVault = async () => {
+    const info = await invoke("get_vault");
+    const currentPath = state.current && state.current.path;
+    applyVault(info);
+    if (currentPath) {
+      const still = noteByPath(currentPath);
+      if (still) {
+        state.current = still;
+        renderCrumbs();
+        renderDocMeta();
+      }
+    }
+    return info;
+  };
+
   const setSaveState = (text, muted = true) => {
     els.saveState.textContent = text;
     els.saveState.style.color = muted ? "" : "var(--teal)";
@@ -384,7 +461,9 @@
   const applyVault = (vault) => {
     state.vault = vault;
     state.notes = vault.notes || [];
+    state.folders = vault.folders || [];
     state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+    rememberVault(vault);
     els.vaultName.textContent = vault.name || "Personal";
     els.fileCount.textContent = `${state.notes.length} files`;
     const path = (vault.path || "").replace(/\\/g, "/");
@@ -398,11 +477,11 @@
   };
 
   const folderNames = () => {
-    const names = new Set();
+    const names = new Set(state.folders || []);
     for (const note of state.notes) {
       if (note.folder) names.add(note.folder);
     }
-    return Array.from(names).sort((a, b) => a.localeCompare(b));
+    return Array.from(names).filter(Boolean).sort((a, b) => a.localeCompare(b));
   };
 
   const renderSidebar = () => {
@@ -412,12 +491,16 @@
       ? state.notes.filter((n) => `${n.title} ${n.excerpt} ${(n.tags || []).join(" ")} ${n.path}`.toLowerCase().includes(query))
       : state.notes;
 
-    if (!notes.length) {
-      els.folderTree.innerHTML = `<div class="empty" style="height:100px;font-size:14px">No notes found</div>`;
+    if (!notes.length && !query && !state.folders.length) {
+      els.folderTree.innerHTML = `<div class="empty" style="height:100px;font-size:14px">No notes yet</div>`;
       return;
     }
 
     if (query) {
+      if (!notes.length) {
+        els.folderTree.innerHTML = `<div class="empty" style="height:100px;font-size:14px">No notes found</div>`;
+        return;
+      }
       els.folderTree.innerHTML = `<div class="folder-notes" style="margin-left:0">${notes.map(noteRow).join("")}</div>`;
       bindNoteRows();
       refreshIcons();
@@ -425,6 +508,7 @@
     }
 
     const groups = new Map();
+    for (const folder of folderNames()) groups.set(folder, []);
     for (const note of notes) {
       const key = note.folder || "";
       if (!groups.has(key)) groups.set(key, []);
@@ -458,6 +542,18 @@
         else state.openFolders.add(folder);
         renderSidebar();
       });
+      btn.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer) return;
+        event.preventDefault();
+        btn.classList.add("drop-target");
+      });
+      btn.addEventListener("dragleave", () => btn.classList.remove("drop-target"));
+      btn.addEventListener("drop", async (event) => {
+        event.preventDefault();
+        btn.classList.remove("drop-target");
+        const path = event.dataTransfer && event.dataTransfer.getData("text/mdstudio-note");
+        if (path) await moveNote(path, btn.dataset.folder);
+      });
     });
     bindNoteRows();
     refreshIcons();
@@ -465,7 +561,7 @@
 
   const noteRow = (note) => {
     const active = state.current && state.current.path === note.path;
-    return `<button class="note-row ${active ? "active" : ""}" data-path="${escapeHtml(note.path)}" title="${escapeHtml(note.title)}">
+    return `<button class="note-row ${active ? "active" : ""}" draggable="true" data-path="${escapeHtml(note.path)}" title="${escapeHtml(note.title)}">
       ${icon("file-text")}
       <span class="note-title">${escapeHtml(note.title)}</span>
       ${active ? '<span class="active-dot"></span>' : ""}
@@ -475,6 +571,16 @@
   const bindNoteRows = () => {
     $$(".note-row", els.folderTree).forEach((btn) => {
       btn.addEventListener("click", () => openNote(btn.dataset.path));
+      btn.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        openContextMenu(event.clientX, event.clientY, btn.dataset.path);
+      });
+      btn.addEventListener("dragstart", (event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/mdstudio-note", btn.dataset.path);
+        btn.classList.add("dragging");
+      });
+      btn.addEventListener("dragend", () => btn.classList.remove("dragging"));
     });
   };
 
@@ -498,7 +604,7 @@
     }
     const parts = state.current.path.split("/");
     const folderParts = parts.slice(0, -1);
-    const out = [`<span class="crumb">Personal</span>`];
+    const out = [`<span class="crumb">${escapeHtml(state.vault && state.vault.name ? state.vault.name : "Personal")}</span>`];
     for (const part of folderParts) {
       out.push(`<span class="sep">›</span><span class="crumb">${escapeHtml(part)}</span>`);
     }
@@ -906,7 +1012,7 @@
   /* ------------------------------------------------------------------ */
 
   const clampWidth = (width) => {
-    const max = Math.max(560, Math.min(1120, els.previewPane.clientWidth - 70));
+    const max = Math.max(560, Math.min(1120, els.previewPane.clientWidth - 24));
     return Math.max(540, Math.min(max, Math.round(width)));
   };
 
@@ -917,11 +1023,11 @@
     els.widthGrip.setAttribute("aria-valuenow", String(state.width));
     els.widthGrip.setAttribute("aria-valuemin", "540");
     els.widthGrip.setAttribute("aria-valuemax", "1120");
-    if (persist) localStorage.setItem("mdstudio.readingWidth", String(state.width));
+    if (persist) localStorage.setItem("mdstudio.readingWidth.v2", String(state.width));
   };
 
   const setupWidthDrag = () => {
-    const saved = Number(localStorage.getItem("mdstudio.readingWidth") || 760);
+    const saved = Number(localStorage.getItem("mdstudio.readingWidth.v2") || 880);
     applyWidth(saved, false);
 
     els.widthGrip.addEventListener("pointerdown", (event) => {
@@ -952,8 +1058,8 @@
     els.widthGrip.addEventListener("pointercancel", stop);
 
     els.widthGrip.addEventListener("dblclick", () => {
-      applyWidth(760, true);
-      toast("Reading width reset to 760 px");
+      applyWidth(880, true);
+      toast("Reading width reset to 880 px");
     });
 
     window.addEventListener("resize", () => applyWidth(state.width, false));
@@ -963,17 +1069,22 @@
   /* UI bindings                                                        */
   /* ------------------------------------------------------------------ */
 
-  const openNewNoteModal = () => new Promise((resolve) => {
+  const openInputModal = (options = {}) => new Promise((resolve) => {
     const modal = $("#noteModal");
     const input = $("#noteTitleInput");
     const create = $("#noteCreate");
     const cancel = $("#noteCancel");
     if (!modal || !input || !create || !cancel) {
-      resolve(window.prompt("New note title", "Untitled note"));
+      resolve(window.prompt(options.title || "Name", options.value || ""));
       return;
     }
+    $("#noteModalTitle").textContent = options.title || "Start a new page";
+    $("#noteModal .modal-kicker").textContent = options.kicker || "NEW NOTE";
+    $("#noteModal .modal-copy").textContent = options.copy || "A plain Markdown file will be created in the current folder.";
+    $("#noteModalLabel").textContent = options.label || "Title";
+    create.textContent = options.button || "Create note";
     modal.hidden = false;
-    input.value = "Untitled note";
+    input.value = options.value || "Untitled note";
     setTimeout(() => { input.focus(); input.select(); }, 20);
 
     const finish = (value) => {
@@ -997,6 +1108,202 @@
     modal.addEventListener("pointerdown", onBackdrop);
   });
 
+  const openNewNoteModal = () => openInputModal({
+    kicker: "NEW NOTE",
+    title: "Start a new page",
+    copy: "A plain Markdown file will be created in the current folder.",
+    label: "Title",
+    value: "Untitled note",
+    button: "Create note",
+  });
+
+  const confirmAction = (options = {}) => new Promise((resolve) => {
+    const modal = $("#confirmModal");
+    const ok = $("#confirmOk");
+    const cancel = $("#confirmCancel");
+    $("#confirmKicker").textContent = options.kicker || "CONFIRM";
+    $("#confirmTitle").textContent = options.title || "Are you sure?";
+    $("#confirmCopy").textContent = options.copy || "";
+    ok.textContent = options.button || "Confirm";
+    modal.hidden = false;
+    setTimeout(() => ok.focus(), 20);
+
+    const finish = (value) => {
+      modal.hidden = true;
+      ok.removeEventListener("click", onOk);
+      cancel.removeEventListener("click", onCancel);
+      modal.removeEventListener("pointerdown", onBackdrop);
+      resolve(value);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (event) => { if (event.target === modal) onCancel(); };
+    ok.addEventListener("click", onOk);
+    cancel.addEventListener("click", onCancel);
+    modal.addEventListener("pointerdown", onBackdrop);
+  });
+
+  const closePopovers = () => {
+    els.vaultMenu.hidden = true;
+    els.themeMenu.hidden = true;
+    els.contextMenu.hidden = true;
+  };
+
+  const renderVaultMenu = () => {
+    let history = state.vaultHistory.slice();
+    if (state.vault && state.vault.path && !history.some((v) => v.path === state.vault.path)) {
+      history = [{ path: state.vault.path, name: state.vault.name }, ...history];
+    }
+    if (!history.length) history = [{ path: "", name: "No vaults yet" }];
+    els.vaultMenuList.innerHTML = history.map((vault) => {
+      const current = state.vault && vault.path === state.vault.path;
+      return `<button class="menu-item ${current ? "current" : ""}" data-vault-path="${escapeHtml(vault.path)}" type="button">
+        ${icon("folder")}
+        <span class="vault-text"><span>${escapeHtml(vault.name || "Vault")}</span><span class="vault-path-mini">${escapeHtml((vault.path || "").replace(/\\/g, "/"))}</span></span>
+        ${current ? icon("check") : ""}
+      </button>`;
+    }).join("");
+    $$(".menu-item[data-vault-path]", els.vaultMenuList).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        els.vaultMenu.hidden = true;
+        const path = btn.dataset.vaultPath;
+        if (!path || (state.vault && path === state.vault.path)) return;
+        try {
+          await ensureSaved();
+          const info = await invoke("open_vault", { path });
+          state.current = null;
+          applyVault(info);
+          const featured = featuredNote(info.notes);
+          if (featured) await openNote(featured.path);
+          else showEmptyVault(info);
+          toast(`Opened ${info.name}`);
+        } catch (err) {
+          toast(`Could not open vault: ${err}`);
+        }
+      });
+    });
+    refreshIcons();
+  };
+
+  const showEmptyVault = (vault) => {
+    state.current = null;
+    state.content = "";
+    setEditorContent("");
+    els.crumbs.innerHTML = `<span class="current">${escapeHtml(vault.name || "Empty vault")}</span>`;
+    els.rendered.innerHTML = `<div class="empty">This folder has no Markdown notes.<small>Create a note or add a folder.</small></div>`;
+    els.docMeta.innerHTML = "";
+    els.outline.innerHTML = `<div class="no-backlinks">No headings</div>`;
+    els.backlinks.innerHTML = `<div class="no-backlinks">No backlinks yet.</div>`;
+    els.diagramSource.textContent = "No diagram in this note.";
+  };
+
+  const openVaultPicker = async () => {
+    els.vaultMenu.hidden = true;
+    try {
+      const vault = await invoke("pick_vault");
+      if (!vault) return;
+      await ensureSaved();
+      state.current = null;
+      applyVault(vault);
+      const featured = featuredNote(vault.notes);
+      if (featured) await openNote(featured.path);
+      else showEmptyVault(vault);
+      toast(`Opened ${vault.name}`);
+    } catch (err) {
+      toast(`Could not open folder: ${err}`);
+    }
+  };
+
+  const applyTheme = (theme) => {
+    const next = ["paper", "sepia", "night"].includes(theme) ? theme : "paper";
+    state.theme = next;
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("mdstudio.theme", next);
+    $$("#themeMenu .theme-option").forEach((btn) => btn.classList.toggle("active", btn.dataset.theme === next));
+    els.themeMenu.hidden = true;
+    if (state.current && state.mode !== "source") renderPreview();
+  };
+
+  const openContextMenu = (x, y, path) => {
+    closePopovers();
+    state.contextPath = path;
+    els.contextMenu.hidden = false;
+    const rect = els.contextMenu.getBoundingClientRect();
+    const left = Math.min(x, window.innerWidth - rect.width - 12);
+    const top = Math.min(y, window.innerHeight - rect.height - 12);
+    els.contextMenu.style.left = `${Math.max(8, left)}px`;
+    els.contextMenu.style.top = `${Math.max(8, top)}px`;
+    refreshIcons();
+  };
+
+  const deleteNote = async (path) => {
+    const note = noteByPath(path);
+    if (!note) return;
+    const ok = await confirmAction({
+      kicker: "DELETE NOTE",
+      title: `Delete “${note.title}”?`,
+      copy: "The Markdown file will be removed from the vault. This cannot be undone.",
+      button: "Delete note",
+    });
+    if (!ok) return;
+    try {
+      const wasCurrent = state.current && state.current.path === path;
+      await invoke("delete_note", { path });
+      const info = await refreshVault();
+      if (wasCurrent) {
+        state.current = null;
+        const next = featuredNote(info.notes);
+        if (next) await openNote(next.path);
+        else showEmptyVault(info);
+      }
+      toast("Note deleted");
+    } catch (err) {
+      toast(`Could not delete note: ${err}`);
+    }
+  };
+
+  const moveNote = async (path, folder) => {
+    const note = noteByPath(path);
+    if (!note || !folder || note.folder === folder) return;
+    try {
+      await ensureSaved();
+      const wasCurrent = state.current && state.current.path === path;
+      const moved = await invoke("move_note", { path, folder });
+      await refreshVault();
+      state.openFolders.add(folder);
+      if (wasCurrent) {
+        state.current = null;
+        await openNote(moved.path);
+      } else {
+        renderSidebar();
+      }
+      toast(`Moved to ${folder}/`);
+    } catch (err) {
+      toast(`Could not move note: ${err}`);
+    }
+  };
+
+  const createFolder = async () => {
+    const name = await openInputModal({
+      kicker: "NEW FOLDER",
+      title: "Create a folder",
+      copy: "Folders are ordinary directories inside your vault. Drop notes onto them to move them.",
+      label: "Folder name",
+      value: "new-folder",
+      button: "Create folder",
+    });
+    if (!name) return;
+    try {
+      await invoke("create_folder", { folder: name });
+      await refreshVault();
+      state.openFolders.add(name.replace(/^\/|\/$/g, ""));
+      renderSidebar();
+      toast(`Created ${name}/`);
+    } catch (err) {
+      toast(`Could not create folder: ${err}`);
+    }
+  };
+
   const bindUI = () => {
     $("#viewToggle").addEventListener("click", (event) => {
       const btn = event.target.closest("button[data-mode]");
@@ -1012,33 +1319,34 @@
       }
     });
 
-    els.vaultBtn.addEventListener("click", async () => {
-      try {
-        const vault = await invoke("pick_vault");
-        if (!vault) return;
-        state.current = null;
-        applyVault(vault);
-        const featured = vault.notes.find((n) => /(^|\/)quiet-web\.md$/i.test(n.path)) || vault.notes[0];
-        if (featured) await openNote(featured.path);
-        else {
-          els.crumbs.innerHTML = `<span class="current">Empty vault</span>`;
-          els.rendered.innerHTML = `<div class="empty">This folder has no Markdown notes.<small>Create a note to get started.</small></div>`;
-          els.docMeta.innerHTML = "";
-        }
-        toast(`Opened ${vault.name}`);
-      } catch (err) {
-        toast(`Could not open folder: ${err}`);
+    els.vaultBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = els.vaultMenu.hidden;
+      closePopovers();
+      if (willOpen) {
+        renderVaultMenu();
+        els.vaultMenu.hidden = false;
       }
+    });
+    els.openVaultBtn.addEventListener("click", openVaultPicker);
+
+    els.themeBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = els.themeMenu.hidden;
+      closePopovers();
+      if (willOpen) els.themeMenu.hidden = false;
+    });
+    $$("#themeMenu .theme-option").forEach((btn) => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.theme));
     });
 
     els.newNoteBtn.addEventListener("click", async () => {
       const title = await openNewNoteModal();
       if (!title || !title.trim()) return;
       try {
-        const folder = state.current && state.current.folder ? state.current.folder : "essays";
+        const folder = state.current && state.current.folder ? state.current.folder : (state.folders[0] || "");
         const note = await invoke("create_note", { folder, title: title.trim() });
-        state.notes.push(note);
-        state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+        await refreshVault();
         state.openFolders.add(folder);
         renderSidebar();
         renderRecent();
@@ -1047,6 +1355,25 @@
         toast(`Could not create note: ${err}`);
       }
     });
+    els.newFolderBtn.addEventListener("click", createFolder);
+
+    els.contextMenu.addEventListener("click", async (event) => {
+      const item = event.target.closest("button[data-action]");
+      if (!item) return;
+      const path = state.contextPath;
+      els.contextMenu.hidden = true;
+      if (!path) return;
+      if (item.dataset.action === "open") await openNote(path);
+      if (item.dataset.action === "delete") await deleteNote(path);
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".popover, #vaultBtn, #themeBtn, #contextMenu")) closePopovers();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closePopovers();
+    });
+    els.previewPane.addEventListener("scroll", () => { els.contextMenu.hidden = true; });
 
     els.syncBtn.addEventListener("click", () => {
       toast("This build stores notes locally. S3 / OSS sync is in the design doc, not enabled yet.");
@@ -1082,6 +1409,7 @@
     initEditor();
     setupWidthDrag();
     initMermaid();
+    applyTheme(state.theme);
     refreshIcons();
     setMode("rendered");
     try {
@@ -1106,3 +1434,5 @@
     boot();
   }
 })();
+
+

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;0,700;1,500&family=Lato:wght@400;600;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <div class="app" id="app">
@@ -19,11 +19,20 @@
         <div class="brand-name">MD Studio</div>
       </div>
 
-      <button class="vault-switch" id="vaultBtn" title="Open a different folder">
+      <button class="vault-switch" id="vaultBtn" title="Switch vault">
         <span class="vault-icon" data-lucide="folder"></span>
         <span id="vaultName">Personal</span>
         <span class="vault-chevron" data-lucide="chevron-down"></span>
       </button>
+      <div class="vault-menu popover" id="vaultMenu" hidden>
+        <div class="popover-label">VAULTS</div>
+        <div id="vaultMenuList"></div>
+        <div class="menu-rule"></div>
+        <button class="menu-item" id="openVaultBtn" type="button">
+          <span data-lucide="folder-open"></span>
+          <span>Open another folder…</span>
+        </button>
+      </div>
 
       <label class="searchbox">
         <span data-lucide="search"></span>
@@ -34,7 +43,10 @@
       <section class="side-section folders-section">
         <div class="section-head">
           <span>VAULT FOLDERS</span>
-          <button class="mini-btn" id="newNoteBtn" title="New note"><span data-lucide="square-pen"></span></button>
+          <span class="folder-actions">
+            <button class="mini-btn" id="newFolderBtn" title="New folder"><span data-lucide="folder-plus"></span></button>
+            <button class="mini-btn" id="newNoteBtn" title="New note"><span data-lucide="square-pen"></span></button>
+          </span>
         </div>
         <div id="folderTree" class="folder-tree"></div>
       </section>
@@ -63,6 +75,15 @@
             <button data-mode="rendered" class="active" title="Rendered view">Rendered</button>
             <button data-mode="split" class="split-btn" title="Source and preview">Split</button>
           </div>
+          <div class="theme-wrap">
+            <button class="icon-btn" id="themeBtn" title="Theme"><span data-lucide="sun-moon"></span></button>
+            <div class="theme-menu popover" id="themeMenu" hidden>
+              <div class="popover-label">THEME</div>
+              <button class="theme-option active" data-theme="paper" type="button"><span class="swatch paper"></span><span>Paper</span><span class="check" data-lucide="check"></span></button>
+              <button class="theme-option" data-theme="sepia" type="button"><span class="swatch sepia"></span><span>Sepia</span><span class="check" data-lucide="check"></span></button>
+              <button class="theme-option" data-theme="night" type="button"><span class="swatch night"></span><span>Night</span><span class="check" data-lucide="check"></span></button>
+            </div>
+          </div>
           <button class="icon-btn" id="syncBtn" title="Storage status"><span data-lucide="hard-drive"></span></button>
         </div>
       </header>
@@ -78,7 +99,7 @@
             <div class="width-grip" id="widthGrip" role="separator" aria-orientation="vertical" aria-label="Resize reading width" title="Drag to adjust reading width">
               <span></span>
             </div>
-            <div class="width-badge" id="widthBadge">760 px</div>
+            <div class="width-badge" id="widthBadge">880 px</div>
           </article>
         </div>
       </section>
@@ -122,13 +143,31 @@
       <div class="modal-kicker">NEW NOTE</div>
       <h2 id="noteModalTitle">Start a new page</h2>
       <p class="modal-copy">A plain Markdown file will be created in the current folder.</p>
-      <label class="modal-label" for="noteTitleInput">Title</label>
+      <label class="modal-label" id="noteModalLabel" for="noteTitleInput">Title</label>
       <input id="noteTitleInput" class="modal-input" type="text" value="Untitled note" autocomplete="off">
       <div class="modal-actions">
         <button class="modal-btn" id="noteCancel" type="button">Cancel</button>
         <button class="modal-btn primary" id="noteCreate" type="button">Create note</button>
       </div>
     </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-kicker" id="confirmKicker">CONFIRM</div>
+      <h2 id="confirmTitle">Delete note?</h2>
+      <p class="modal-copy" id="confirmCopy"></p>
+      <div class="modal-actions">
+        <button class="modal-btn" id="confirmCancel" type="button">Cancel</button>
+        <button class="modal-btn danger" id="confirmOk" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="context-menu" id="contextMenu" hidden>
+    <button class="context-item" data-action="open" type="button"><span data-lucide="file-text"></span><span>Open</span></button>
+    <div class="menu-rule"></div>
+    <button class="context-item danger" data-action="delete" type="button"><span data-lucide="trash-2"></span><span>Delete note</span></button>
   </div>
 
   <script src="vendor/marked.min.js"></script>
@@ -146,7 +185,15 @@
   <script src="vendor/codemirror/addon/edit/continuelist.js"></script>
   <script src="vendor/codemirror/addon/selection/active-line.js"></script>
   <script src="vendor/lucide.min.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
 

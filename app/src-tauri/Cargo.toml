@@ -1,6 +1,6 @@
 [package]
 name = "mdstudio"
-version = "0.1.0"
+version = "0.1.1"
 description = "MD Studio — a local-first Markdown reading and writing workspace"
 authors = ["MD Studio"]
 edition = "2021"
@@ -22,3 +22,5 @@ lto = false
 codegen-units = 16
 panic = "abort"
 strip = true
+
+
