@@ -1102,9 +1102,13 @@
     renderDocMeta();
     const source = stripFrontmatter(state.content);
     let html = marked.parse(source, { gfm: true, breaks: false });
+    html = html.replace(/(<img\b[^>]*?)(\s*\/?>)\{width=(\d{1,3})%\}/gi, (_, start, end, percent) => {
+      const width = Math.max(10, Math.min(100, Number(percent)));
+      return `${start} style="width:${width}%;height:auto"${end}`;
+    });
     html = DOMPurify.sanitize(html, {
       USE_PROFILES: { html: true },
-      ADD_ATTR: ["target", "rel"],
+      ADD_ATTR: ["target", "rel", "style"],
     });
     els.rendered.innerHTML = html;
     $$("a[href^='http']", els.rendered).forEach((a) => {

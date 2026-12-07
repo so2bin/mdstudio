@@ -14,14 +14,23 @@ import {
   schema as baseSchema,
 } from "prosemirror-markdown";
 import { addRowAfter, isInTable, tableEditing, tableNodes } from "prosemirror-tables";
+import { inputRules, textblockTypeInputRule, wrappingInputRule } from "prosemirror-inputrules";
 
 const tableSpecs = tableNodes({
   tableGroup: "block",
   cellContent: "inline*",
   cellAttributes: {},
 });
+const baseImage = baseSchema.spec.nodes.get("image");
+const imageSpec = {
+  ...baseImage,
+  attrs: {
+    ...(baseImage.attrs || {}),
+    width: { default: "" },
+  },
+};
 const schema = new Schema({
-  nodes: baseSchema.spec.nodes.append(tableSpecs),
+  nodes: baseSchema.spec.nodes.update("image", imageSpec).append(tableSpecs),
   marks: baseSchema.spec.marks,
 });
 
@@ -47,8 +56,9 @@ const serializeCell = (state, cell) => {
 const serializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
   image(state, node) {
+    const width = node.attrs.width && /^\d{1,3}%$/.test(node.attrs.width) ? `{width=${node.attrs.width}}` : "";
     state.append("![" + state.esc(node.attrs.alt || "") + "](" + node.attrs.src.replace(/[\(\)]/g, "\\$&") +
-      (node.attrs.title ? ' "' + node.attrs.title.replace(/"/g, '\\"') + '"' : "") + ")");
+      (node.attrs.title ? ' "' + node.attrs.title.replace(/"/g, '\\"') + '"' : "") + ")" + width);
   },
   hard_break(state, node, parent, index) {
     if (parent.type.name === "table_cell" || parent.type.name === "table_header") {
@@ -64,6 +74,10 @@ const serializer = new MarkdownSerializer({
     state.write("  \n");
   },
   table(state, node) {
+    if (state.out && !state.out.endsWith("\n\n")) {
+      if (!state.out.endsWith("\n")) state.out += "\n";
+      state.out += "\n";
+    }
     const rows = [];
     node.forEach((row) => {
       const cells = [];
@@ -85,11 +99,19 @@ const serializer = new MarkdownSerializer({
   },
 }, defaultMarkdownSerializer.marks);
 
+const serializeCellSource = (cell) => {
+  const table = schema.nodes.table.create(null, [schema.nodes.table_row.create(null, [cell])]);
+  const markdown = serializer.serialize(schema.nodes.doc.create(null, [table]));
+  const line = markdown.split("\n").find((part) => part.trim().startsWith("|")) || "";
+  return line.trim().replace(/^\|\s?/, "").replace(/\s?\|$/, "").trim();
+};
+
 let view = null;
 let changeHandler = null;
 let resolveImage = null;
 let editorOptions = {};
 let slashController = null;
+let sourcePeekController = null;
 
 const createState = (doc) =>
   EditorState.create({
@@ -97,6 +119,17 @@ const createState = (doc) =>
     plugins: [
       history(),
       tableEditing(),
+      inputRules({
+        rules: [
+          wrappingInputRule(/^\s*([-+*])\s$/, schema.nodes.bullet_list),
+          wrappingInputRule(/^(\d+)\.\s$/, schema.nodes.ordered_list, (match) => ({ order: Number(match[1]) || 1 })),
+          wrappingInputRule(/^>\s$/, schema.nodes.blockquote),
+          textblockTypeInputRule(/^#\s$/, schema.nodes.heading, () => ({ level: 1 })),
+          textblockTypeInputRule(/^##\s$/, schema.nodes.heading, () => ({ level: 2 })),
+          textblockTypeInputRule(/^###\s$/, schema.nodes.heading, () => ({ level: 3 })),
+          textblockTypeInputRule(/^```\s$/, schema.nodes.code_block, () => ({ params: "" })),
+        ],
+      }),
       keymap({
         "Mod-z": undo,
         "Shift-Mod-z": redo,
@@ -109,12 +142,30 @@ const createState = (doc) =>
     ],
   });
 
-const imageView = (node) => {
+const imageView = (node, view, getPos) => {
+  const wrap = document.createElement("span");
+  wrap.className = "mdedit-image-wrap";
   const img = document.createElement("img");
   img.className = "mdedit-image";
   img.alt = node.attrs.alt || "";
   img.title = node.attrs.title || "";
+  img.draggable = false;
+  const handle = document.createElement("button");
+  handle.type = "button";
+  handle.className = "mdedit-image-handle";
+  handle.title = "Drag to resize image width";
+  handle.setAttribute("aria-label", "Resize image width");
+  handle.textContent = "↔";
+  wrap.append(img, handle);
   let current = node.attrs.src;
+  let width = node.attrs.width || "";
+  const applyWidth = (value) => {
+    width = /^\d{1,3}%$/.test(value || "") ? value : "";
+    wrap.style.width = width;
+    img.style.width = width ? "100%" : "";
+    handle.dataset.width = width || "100%";
+  };
+  applyWidth(width);
   const load = async (src) => {
     if (!src) return;
     if (resolveImage) {
@@ -131,16 +182,56 @@ const imageView = (node) => {
     img.src = src;
   };
   load(current);
+
+  const startResize = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const editorRect = view.dom.getBoundingClientRect();
+    const onMove = (moveEvent) => {
+      const percent = Math.max(20, Math.min(100, Math.round(((moveEvent.clientX - editorRect.left) / editorRect.width) * 100)));
+      wrap.style.width = `${percent}%`;
+      img.style.width = "100%";
+      handle.dataset.width = `${percent}%`;
+      handle.textContent = `${percent}%`;
+    };
+    const onEnd = (endEvent) => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onEnd);
+      handle.removeEventListener("pointercancel", onEnd);
+      wrap.classList.remove("resizing");
+      const percent = Math.max(20, Math.min(100, Math.round(((endEvent.clientX - editorRect.left) / editorRect.width) * 100)));
+      const pos = typeof getPos === "function" ? getPos() : null;
+      if (typeof pos === "number") {
+        view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...view.state.doc.nodeAt(pos).attrs, width: `${percent}%` }));
+      }
+      handle.textContent = "↔";
+      applyWidth(`${percent}%`);
+    };
+    wrap.classList.add("resizing");
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onEnd);
+    handle.addEventListener("pointercancel", onEnd);
+    handle.setPointerCapture(event.pointerId);
+  };
+  handle.addEventListener("pointerdown", startResize);
+
   return {
-    dom: img,
+    dom: wrap,
     update(updated) {
       if (updated.type.name !== "image") return false;
       img.alt = updated.attrs.alt || "";
       img.title = updated.attrs.title || "";
+      applyWidth(updated.attrs.width || "");
       if (updated.attrs.src !== current) {
         current = updated.attrs.src;
         load(current);
       }
+      return true;
+    },
+    stopEvent(event) {
+      return event.target === handle;
+    },
+    ignoreMutation() {
       return true;
     },
   };
@@ -287,6 +378,88 @@ const insertImageFiles = (viewInstance, files, pos) => {
     viewInstance.focus();
   }).catch(() => {});
   return true;
+};
+
+const createSourcePeek = (editorView) => {
+  const panel = document.createElement("div");
+  panel.className = "mdedit-source-pop";
+  panel.hidden = true;
+  panel.innerHTML = `
+    <div class="mdedit-source-head">
+      <span>MARKDOWN SOURCE</span>
+      <button type="button" class="mdedit-source-close" aria-label="Close source editor">×</button>
+    </div>
+    <textarea class="mdedit-source-input" spellcheck="false" aria-label="Markdown source"></textarea>
+    <div class="mdedit-source-foot">
+      <span>Double-click a block or table cell</span>
+      <button type="button" class="mdedit-source-apply">Apply</button>
+    </div>`;
+  document.body.appendChild(panel);
+  const input = panel.querySelector(".mdedit-source-input");
+  const apply = panel.querySelector(".mdedit-source-apply");
+  const close = panel.querySelector(".mdedit-source-close");
+  let target = null;
+  const hide = () => {
+    panel.hidden = true;
+    target = null;
+  };
+  const openAt = (pos) => {
+    const doc = editorView.state.doc;
+    let depth = doc.resolve(Math.max(0, Math.min(doc.content.size, pos))).depth;
+    let $pos = doc.resolve(Math.max(0, Math.min(doc.content.size, pos)));
+    while (depth > 0 && !$pos.node(depth).isTextblock) depth--;
+    const node = depth > 0 ? $pos.node(depth) : null;
+    if (!node || !node.isTextblock) return false;
+    const start = $pos.before(depth);
+    const isCell = node.type.name === "table_cell" || node.type.name === "table_header";
+    const source = isCell
+      ? serializeCellSource(node)
+      : serializer.serialize(schema.nodes.doc.create(null, [node])).trimEnd();
+    target = { node, start, isCell };
+    input.value = source;
+    panel.hidden = false;
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
+    return true;
+  };
+  const applySource = () => {
+    if (!target) return;
+    const parsed = prepareMarkdown(input.value);
+    const replacement = parsed.firstChild;
+    if (replacement) {
+      const tr = target.isCell
+        ? editorView.state.tr.replaceWith(target.start + 1, target.start + 1 + target.node.content.size, replacement.content)
+        : editorView.state.tr.replaceWith(target.start, target.start + target.node.nodeSize, replacement);
+      editorView.dispatch(tr);
+    }
+    hide();
+    editorView.focus();
+  };
+  const onDocPointer = (event) => {
+    if (panel.hidden) return;
+    if (!panel.contains(event.target)) hide();
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hide();
+      editorView.focus();
+    }
+  };
+  document.addEventListener("pointerdown", onDocPointer);
+  document.addEventListener("keydown", onKey);
+  apply.addEventListener("click", applySource);
+  close.addEventListener("click", hide);
+  return {
+    openAt,
+    destroy() {
+      document.removeEventListener("pointerdown", onDocPointer);
+      document.removeEventListener("keydown", onKey);
+      panel.remove();
+    },
+  };
 };
 
 const createSlashController = (editorView) => {
@@ -471,14 +644,39 @@ const expandBreaks = (node) => {
   return node.copy(Fragment.fromArray(children));
 };
 
+const prepareMarkdown = (markdown) => {
+  const widths = [];
+  const clean = String(markdown || "").replace(/!\[[^\]]*\]\([^)]+\)(?:\{width=(\d{1,3})%\})?/g, (whole, percent) => {
+    widths.push(percent ? `${Math.max(10, Math.min(100, Number(percent)))}%` : "");
+    return whole.replace(/\{width=\d{1,3}%\}$/, "");
+  });
+  let doc = expandBreaks(parser.parse(clean));
+  if (widths.some(Boolean)) {
+    let imageIndex = 0;
+    const assign = (node) => {
+      if (node.type.name === "image") {
+        const width = widths[imageIndex++] || "";
+        return node.type.create({ ...node.attrs, width }, node.content, node.marks);
+      }
+      if (node.isLeaf) return node;
+      const children = [];
+      node.forEach((child) => children.push(assign(child)));
+      return node.copy(Fragment.fromArray(children));
+    };
+    doc = assign(doc);
+  }
+  return doc;
+};
+
 export const mount = (el, markdown, options = {}) => {
   destroy();
   changeHandler = options.onChange || null;
   resolveImage = options.resolveImage || null;
   editorOptions = options;
-  const doc = expandBreaks(parser.parse(markdown || ""));
+  const doc = prepareMarkdown(markdown);
   const state = createState(doc);
   let slash = null;
+  let sourcePeek = null;
   view = new EditorView(el, {
     state,
     attributes: { class: "mdedit-prosemirror", spellcheck: "true" },
@@ -522,6 +720,16 @@ export const mount = (el, markdown, options = {}) => {
         if (event.target.closest("a")) event.preventDefault();
         return false;
       },
+      dblclick(editor, event) {
+        if (event.target.closest("button")) return false;
+        const coords = editor.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (!coords) return false;
+        if (sourcePeek && sourcePeek.openAt(coords.pos)) {
+          event.preventDefault();
+          return true;
+        }
+        return false;
+      },
     },
     dispatchTransaction(tr) {
       if (!view) return;
@@ -535,6 +743,8 @@ export const mount = (el, markdown, options = {}) => {
   });
   slash = createSlashController(view);
   slashController = slash;
+  sourcePeek = createSourcePeek(view);
+  sourcePeekController = sourcePeek;
   view.dom.classList.add("mdedit-prosemirror");
   return view;
 };
@@ -544,7 +754,7 @@ export const getMarkdown = () =>
 
 export const setMarkdown = (markdown) => {
   if (!view) return;
-  const state = createState(expandBreaks(parser.parse(markdown || "")));
+  const state = createState(prepareMarkdown(markdown));
   view.updateState(state);
 };
 
@@ -553,6 +763,11 @@ export const focus = () => {
 };
 
 export const destroy = () => {
+  if (sourcePeekController) {
+    sourcePeekController.destroy();
+    sourcePeekController = null;
+  }
+  document.querySelectorAll(".mdedit-source-pop").forEach((node) => node.remove());
   if (slashController) {
     slashController.destroy();
     slashController = null;
