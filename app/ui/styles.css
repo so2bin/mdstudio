@@ -1537,3 +1537,77 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
 @media (max-width: 880px) {
   .main { grid-column: 1; }
 }
+
+/* ---------- mdedit ---------- */
+.app[data-mode="mdedit"] .rendered { display: none; }
+.app[data-mode="mdedit"] .mdedit-mount { display: block; }
+.mdedit-mount { min-height: 360px; padding-bottom: 24px; }
+.mdedit-mount[hidden] { display: none; }
+.mdedit-prosemirror {
+  outline: none;
+  color: var(--ink-soft);
+  font-family: var(--reading-font);
+  font-size: var(--reading-size);
+  line-height: 1.62;
+  letter-spacing: .05px;
+  caret-color: var(--teal);
+}
+.mdedit-prosemirror > * { max-width: 100%; }
+.mdedit-prosemirror p { margin: 0 0 20px; }
+.mdedit-prosemirror h1,
+.mdedit-prosemirror h2,
+.mdedit-prosemirror h3 {
+  color: var(--ink);
+  font-family: var(--reading-font);
+  font-weight: 500;
+}
+.mdedit-prosemirror h1 { margin: 0 0 19px; font-size: calc(var(--reading-size) * 2.263); line-height: 1.18; letter-spacing: -.5px; }
+.mdedit-prosemirror h2 { margin: 30px 0 10px; font-size: calc(var(--reading-size) * 1.421); line-height: 1.22; letter-spacing: -.2px; }
+.mdedit-prosemirror h3 { margin: 24px 0 8px; font-size: calc(var(--reading-size) * 1.105); line-height: 1.24; }
+.mdedit-prosemirror strong { color: var(--ink); font-weight: 600; }
+.mdedit-prosemirror em { font-style: italic; }
+.mdedit-prosemirror a { color: var(--teal); text-decoration: underline; text-decoration-color: rgba(47,111,98,.32); text-underline-offset: 3px; }
+.mdedit-prosemirror blockquote {
+  margin: 23px 0;
+  padding: 14px 18px;
+  border-left: 2px solid var(--amber);
+  border-radius: 0 5px 5px 0;
+  background: var(--quote-bg);
+  color: var(--ink-soft);
+  font-size: calc(var(--reading-size) * 1.053);
+  font-style: italic;
+  line-height: 1.55;
+}
+.mdedit-prosemirror ul,
+.mdedit-prosemirror ol { margin: 0 0 18px; padding-left: 24px; }
+.mdedit-prosemirror li { margin: 3px 0; font-size: calc(var(--reading-size) * .947); line-height: 1.55; }
+.mdedit-prosemirror li::marker { color: var(--amber); }
+.mdedit-prosemirror pre {
+  overflow: auto;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--code-bg);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.mdedit-prosemirror code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-family: var(--mono);
+  font-size: .86em;
+}
+.mdedit-prosemirror pre code { padding: 0; background: transparent; color: inherit; font-size: inherit; }
+.mdedit-prosemirror img { display: block; max-width: 100%; height: auto; margin: 18px 0; border-radius: 4px; }
+.mdedit-prosemirror hr { margin: 27px 0; border: 0; border-top: 1px solid var(--rule); }
+.mdedit-prosemirror .ProseMirror-selectednode { outline: 2px solid var(--teal); outline-offset: 2px; }
+.mdedit-prosemirror p:only-child:has(> br.ProseMirror-trailingBreak)::before {
+  content: "Start writing…";
+  color: var(--faint);
+  pointer-events: none;
+}

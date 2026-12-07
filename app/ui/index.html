@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -90,6 +90,7 @@
           <div class="segmented" id="viewToggle" role="group" aria-label="Editor view mode">
             <button data-mode="source" title="Markdown source">Source</button>
             <button data-mode="rendered" class="active" title="Rendered view">Rendered</button>
+            <button data-mode="mdedit" class="mdedit-btn" title="Edit in rendered view">Mdedit</button>
             <button data-mode="split" class="split-btn" title="Source and preview">Split</button>
           </div>
           <div class="theme-wrap">
@@ -113,6 +114,7 @@
           <article class="paper" id="paper">
             <div class="doc-meta" id="docMeta"></div>
             <div class="rendered" id="rendered"></div>
+            <div class="mdedit-mount" id="mdeditMount" hidden></div>
             <div class="width-grip" id="widthGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize reading width" aria-valuemin="540" aria-valuemax="1120" title="Drag or use arrow keys to adjust reading width">
               <span></span>
             </div>
@@ -295,7 +297,8 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="vendor/mdedit.js?v=1"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
 

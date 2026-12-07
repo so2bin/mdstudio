@@ -41,6 +41,7 @@
     paper: $("#paper"),
     docMeta: $("#docMeta"),
     rendered: $("#rendered"),
+    mdeditMount: $("#mdeditMount"),
     widthGrip: $("#widthGrip"),
     widthBadge: $("#widthBadge"),
     outline: $("#outline"),
@@ -90,6 +91,9 @@
     width: 880,
     preferredWidth: 880,
     diagram: { zoom: 1, base: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, previousFocus: null },
+    mdeditActive: false,
+    mdeditDirty: false,
+    mdeditPrefix: "",
     dragging: false,
     dragStartX: 0,
     dragStartWidth: 880,
@@ -760,7 +764,11 @@
       const cur = state.editor.getCursor();
       els.lineCol.textContent = `Ln ${cur.line + 1}, Col ${cur.ch + 1}`;
     } else {
-      els.lineCol.textContent = state.mode === "split" ? "Split view" : "Rendered view";
+      els.lineCol.textContent = state.mode === "split"
+        ? "Split view"
+        : state.mode === "mdedit"
+          ? "Mdedit view"
+          : "Rendered view";
     }
   };
 
@@ -837,8 +845,15 @@
       setSaveState("Saved locally");
       state.backlinkToken++;
       loadBacklinks(path, state.backlinkToken);
-      if (state.mode === "source") renderOutlineFromContent();
-      else await renderPreview();
+      if (state.mode === "source") {
+        renderOutlineFromContent();
+      } else if (state.mode === "mdedit") {
+        destroyMdedit(false);
+        if (!mountMdedit(content)) await setMode("rendered");
+        else renderOutlineFromContent();
+      } else {
+        await renderPreview();
+      }
     } catch (err) {
       setSaveState("Open failed", false);
       toast(`Could not open note: ${err}`);
@@ -859,7 +874,7 @@
       <span>${readingMinutes(words)} min read</span>
       <span class="meta-sep">·</span>
       ${tags.slice(0, 3).map((tag, i) => `<span class="tag ${i === 0 ? "amber" : ""}">#${escapeHtml(tag)}</span>`).join("")}
-      <span class="meta-right">${state.mode === "split" ? "SPLIT" : "RENDERED"}</span>
+      <span class="meta-right">${state.mode === "split" ? "SPLIT" : state.mode === "mdedit" ? "MDEDIT" : "RENDERED"}</span>
     `;
   };
 
@@ -1164,15 +1179,98 @@
     }, 420);
   };
 
+  const splitFrontmatter = (content) => {
+    const match = String(content || "").match(/^(---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$))/);
+    return match
+      ? { prefix: match[1], body: String(content).slice(match[1].length) }
+      : { prefix: "", body: String(content || "") };
+  };
+
+  const mountMdedit = (content) => {
+    if (!window.MDEdit) {
+      toast("Mdedit is unavailable in this build.");
+      return false;
+    }
+    const source = splitFrontmatter(content);
+    const check = window.MDEdit.check(source.body);
+    if (!check.ok) {
+      toast(`Mdedit cannot safely edit ${check.reasons.join(", ")} yet. Use Source for this note.`);
+      return false;
+    }
+    state.mdeditPrefix = source.prefix;
+    state.mdeditDirty = false;
+    state.mdeditActive = true;
+    els.mdeditMount.hidden = false;
+    els.rendered.hidden = true;
+    window.MDEdit.mount(els.mdeditMount, source.body, {
+      onChange: (body) => {
+        state.content = state.mdeditPrefix + body;
+        state.mdeditDirty = true;
+        state.dirty = true;
+        setSaveState("Unsaved changes", false);
+        scheduleSave();
+        updateStatus();
+        renderOutlineFromContent();
+      },
+      resolveImage: async (src) => {
+        const data = await invoke("read_asset", { path: src });
+        return data;
+      },
+    });
+    return true;
+  };
+
+  const destroyMdedit = (commit = true) => {
+    if (!state.mdeditActive) return;
+    if (commit && state.mdeditDirty && window.MDEdit) {
+      state.content = state.mdeditPrefix + window.MDEdit.getMarkdown();
+    }
+    if (window.MDEdit) window.MDEdit.destroy();
+    els.mdeditMount.innerHTML = "";
+    els.mdeditMount.hidden = true;
+    els.rendered.hidden = false;
+    state.mdeditActive = false;
+    state.mdeditDirty = false;
+    state.mdeditPrefix = "";
+  };
+
   const setMode = async (mode, preserveScroll = false) => {
-    if (!["source", "rendered", "split"].includes(mode)) return;
+    if (!["source", "rendered", "split", "mdedit"].includes(mode)) return;
+    if (state.mode === "mdedit" && mode !== "mdedit") {
+      destroyMdedit(true);
+      setEditorContent(state.content);
+    }
     const scrollTop = preserveScroll ? els.previewPane.scrollTop : 0;
+    if (mode === "mdedit" && state.mode !== "mdedit") {
+      if (!(await ensureSaved())) return;
+      if (!window.MDEdit) {
+        toast("Mdedit is unavailable in this build.");
+        return;
+      }
+      const check = window.MDEdit.check(splitFrontmatter(state.content).body);
+      if (!check.ok) {
+        toast(`Mdedit cannot safely edit ${check.reasons.join(", ")} yet. Use Source for this note.`);
+        return;
+      }
+    }
     state.mode = mode;
     app.dataset.mode = mode;
     $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     if (mode === "source") {
       renderOutlineFromContent();
       setTimeout(() => state.editor && state.editor.refresh(), 0);
+    } else if (mode === "mdedit") {
+      if (!mountMdedit(state.content)) {
+        state.mode = "rendered";
+        app.dataset.mode = "rendered";
+        $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "rendered"));
+        await renderPreview();
+        updateStatus();
+        renderDocMeta();
+        return;
+      }
+      renderOutlineFromContent();
+      setTimeout(() => window.MDEdit && window.MDEdit.focus(), 30);
     } else {
       await renderPreview();
       if (mode === "split") setTimeout(() => state.editor && state.editor.refresh(), 0);
@@ -1220,7 +1318,7 @@
   const clampWidth = (width) => Math.max(540, Math.min(maxWidth(), Math.round(width)));
 
   const positionChrome = () => {
-    if (!els.paper || state.mode !== "rendered") return;
+    if (!els.paper || !["rendered", "mdedit"].includes(state.mode)) return;
     const paper = els.paper.getBoundingClientRect();
     const preview = els.previewPane.getBoundingClientRect();
     const top = preview.top + 34;
@@ -1598,6 +1696,12 @@
   };
 
   const showEmptyVault = (vault) => {
+    if (state.mdeditActive) destroyMdedit(false);
+    if (state.mode === "mdedit") {
+      state.mode = "rendered";
+      app.dataset.mode = "rendered";
+      $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "rendered"));
+    }
     state.current = null;
     state.content = "";
     setEditorContent("");
@@ -1635,7 +1739,7 @@
     $$("#themeMenu .theme-option").forEach((btn) => btn.classList.toggle("active", btn.dataset.theme === next));
     closePopovers();
     initMermaid();
-    if (state.current && state.mode !== "source") {
+    if (state.current && state.mode !== "source" && state.mode !== "mdedit") {
       const scrollTop = els.previewPane.scrollTop;
       await renderPreview();
       els.previewPane.scrollTop = scrollTop;
@@ -2133,6 +2237,11 @@
       if (!event.target.closest(".popover, #vaultBtn, #themeBtn, #contextMenu, #folderContextMenu")) closePopovers();
     });
     document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && state.mode === "mdedit") {
+        event.preventDefault();
+        saveNow();
+        return;
+      }
       if (event.key !== "Escape") return;
       const diagramModal = $("#diagramModal");
       if (diagramModal && !diagramModal.hidden) {
