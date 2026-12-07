@@ -6,9 +6,21 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
+  <header class="titlebar" id="titlebar" data-tauri-drag-region>
+    <div class="titlebar-brand" data-tauri-drag-region>
+      <span class="titlebar-mark">M</span>
+      <span>MD Studio</span>
+    </div>
+    <div class="titlebar-drag" data-tauri-drag-region></div>
+    <div class="window-controls">
+      <button class="window-btn" id="winMin" type="button" title="Minimize" aria-label="Minimize"><span data-lucide="minus"></span></button>
+      <button class="window-btn" id="winMax" type="button" title="Maximize" aria-label="Maximize"><span data-lucide="square"></span></button>
+      <button class="window-btn close" id="winClose" type="button" title="Close" aria-label="Close"><span data-lucide="x"></span></button>
+    </div>
+  </header>
   <div class="app" id="app">
     <aside class="sidebar">
       <div class="brand">
@@ -161,8 +173,21 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="moveModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+      <div class="modal-kicker">MOVE NOTE</div>
+      <h2 id="moveTitle">Move note</h2>
+      <p class="modal-copy" id="moveCopy">Choose a destination folder.</p>
+      <div class="move-list" id="moveFolderList"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" id="moveCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div class="context-menu" id="contextMenu" role="menu" aria-label="Note actions" hidden>
     <button class="context-item" data-action="open" type="button" role="menuitem"><span data-lucide="file-text"></span><span>Open</span></button>
+    <button class="context-item" data-action="move" type="button" role="menuitem"><span data-lucide="folder"></span><span>Move to folder…</span></button>
     <div class="menu-rule"></div>
     <button class="context-item danger" data-action="delete" type="button" role="menuitem"><span data-lucide="trash-2"></span><span>Delete note</span></button>
   </div>
@@ -207,9 +232,10 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
+
 
 
 

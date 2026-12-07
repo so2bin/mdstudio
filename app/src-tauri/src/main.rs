@@ -697,11 +697,42 @@ fn read_asset(state: State<'_, AppState>, path: String) -> Result<String, String
     Ok(format!("data:{mime};base64,{encoded}"))
 }
 
+#[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), String> {
+    let dark = theme == "night";
+    let tauri_theme = if dark { tauri::Theme::Dark } else { tauri::Theme::Light };
+    let _ = window.set_theme(Some(tauri_theme));
+
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+        };
+        let (caption, text, border) = match theme.as_str() {
+            "night" => (0x00171A1Cu32, 0x00E2EDF3u32, 0x0039342Cu32),
+            "sepia" => (0x00CCE3F1u32, 0x001D2A35u32, 0x00B19DC5u32),
+            _ => (0x00EAF3F7u32, 0x00191C1Eu32, 0x00BEC6C9u32),
+        };
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+        let immersive: u32 = if dark { 1 } else { 0 };
+        unsafe {
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &immersive as *const _ as *const c_void, 4);
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption as *const _ as *const c_void, 4);
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &text as *const _ as *const c_void, 4);
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border as *const _ as *const c_void, 4);
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(AppState { vault: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            set_window_theme,
             pick_vault,
             open_vault,
             get_vault,

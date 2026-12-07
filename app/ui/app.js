@@ -1391,6 +1391,63 @@
     modal.addEventListener("keydown", onModalKey);
   });
 
+  const openMoveModal = (path) => {
+    const note = noteByPath(path);
+    if (!note) return;
+    const modal = $("#moveModal");
+    const list = $("#moveFolderList");
+    const cancel = $("#moveCancel");
+    const previousFocus = document.activeElement;
+    $("#moveTitle").textContent = `Move “${note.title}”`;
+    $("#moveCopy").textContent = "Choose a destination folder.";
+    const folders = state.folders.slice().sort((a, b) => a.localeCompare(b));
+    list.innerHTML = folders.length
+      ? folders.map((folder) => {
+          const current = folder === note.folder;
+          return `<button class="move-folder ${current ? "current" : ""}" data-move-folder="${escapeHtml(folder)}" type="button" ${current ? "disabled" : ""}>
+            ${icon("folder")}<span>${escapeHtml(folder)}/</span>${current ? "<small>Current</small>" : ""}
+          </button>`;
+        }).join("")
+      : `<div class="no-backlinks">Create a folder first, then move this note into it.</div>`;
+    modal.hidden = false;
+    refreshIcons();
+    setTimeout(() => {
+      const first = list.querySelector(".move-folder:not([disabled])");
+      (first || cancel).focus();
+    }, 20);
+
+    const finish = () => {
+      modal.hidden = true;
+      cancel.removeEventListener("click", finish);
+      modal.removeEventListener("pointerdown", onBackdrop);
+      modal.removeEventListener("keydown", onKey);
+      if (previousFocus && previousFocus.focus) previousFocus.focus();
+    };
+    const onBackdrop = (event) => { if (event.target === modal) finish(); };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); finish(); }
+      if (event.key === "Tab") {
+        const focusable = [...list.querySelectorAll(".move-folder:not([disabled])"), cancel];
+        if (!focusable.length) return;
+        const index = focusable.indexOf(document.activeElement);
+        if (index >= 0) {
+          event.preventDefault();
+          focusable[(index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length].focus();
+        }
+      }
+    };
+    list.querySelectorAll(".move-folder:not([disabled])").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const folder = btn.dataset.moveFolder;
+        finish();
+        await moveNote(path, folder);
+      });
+    });
+    cancel.addEventListener("click", finish);
+    modal.addEventListener("pointerdown", onBackdrop);
+    modal.addEventListener("keydown", onKey);
+  };
+
   const closePopovers = () => {
     const focusedVault = els.vaultMenu.contains(document.activeElement);
     const focusedTheme = els.themeMenu.contains(document.activeElement);
@@ -1478,6 +1535,7 @@
     state.theme = next;
     document.documentElement.dataset.theme = next;
     localStorage.setItem("mdstudio.theme", next);
+    invoke("set_window_theme", { theme: next }).catch(() => {});
     $$("#themeMenu .theme-option").forEach((btn) => btn.classList.toggle("active", btn.dataset.theme === next));
     closePopovers();
     initMermaid();
@@ -1576,6 +1634,18 @@
   };
 
   const bindUI = () => {
+    const getCurrent = window.__TAURI__ && window.__TAURI__.window
+      ? window.__TAURI__.window.getCurrentWindow
+      : null;
+    const currentWindow = getCurrent ? getCurrent() : null;
+    if (currentWindow) {
+      $("#winMin").addEventListener("click", () => currentWindow.minimize());
+      $("#winMax").addEventListener("click", () => currentWindow.toggleMaximize());
+      $("#winClose").addEventListener("click", () => currentWindow.close());
+      $("#titlebar").addEventListener("dblclick", (event) => {
+        if (!event.target.closest(".window-controls")) currentWindow.toggleMaximize();
+      });
+    }
     const searchKbd = $("#searchKbd");
     if (searchKbd) {
       searchKbd.textContent = /Mac|iPhone|iPad/i.test(navigator.platform || "") ? "⌘K" : "Ctrl K";
@@ -1699,6 +1769,7 @@
       closePopovers();
       if (!path) return;
       if (item.dataset.action === "open") await openNote(path);
+      if (item.dataset.action === "move") openMoveModal(path);
       if (item.dataset.action === "delete") await deleteNote(path);
     });
     els.contextMenu.addEventListener("keydown", (event) => {
