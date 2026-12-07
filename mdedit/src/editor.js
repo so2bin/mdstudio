@@ -65,7 +65,7 @@ const serializer = new MarkdownSerializer({
   },
   hard_break(state, node, parent, index) {
     if (parent.type.name === "table_cell" || parent.type.name === "table_header") {
-      state.append("<br>");
+      state.append("<br/>");
       return;
     }
     for (let i = index + 1; i < parent.childCount; i++) {
@@ -638,7 +638,7 @@ const expandBreaks = (node) => {
         parts.push(schema.nodes.hard_break.create(null, null, child.marks));
         last = match.index + match[0].length;
       }
-      if (last < text.length) parts.push(schema.text(text.slice(last), child.marks));
+      if (childChanged && last < text.length) parts.push(schema.text(text.slice(last), child.marks));
       if (!childChanged) parts.push(child);
     });
     return changed ? node.copy(Fragment.fromArray(parts)) : node;
