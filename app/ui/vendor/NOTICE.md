@@ -7,6 +7,7 @@ These files are bundled so MD Studio works offline. Versions are recorded in the
 - **Lucide 0.468** — ISC — https://lucide.dev/
 - **marked 15** — MIT — https://marked.js.org/
 - **Mermaid 10.9** — MIT — https://mermaid.js.org/
+- **Prism 1.29** — MIT — https://prismjs.com/
 - **Viz.js 2.1.2** — MIT — https://github.com/mdaines/viz.js
 
 The original license texts are available at the linked upstream projects. The MD Studio source itself is MIT licensed; see the repository root `LICENSE`.

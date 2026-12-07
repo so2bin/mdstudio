@@ -792,6 +792,77 @@
     });
   };
 
+  const copyToClipboard = async (text) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* fall through to the legacy path */ }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const decorateCodeBlocks = () => {
+    const aliases = {
+      js: "javascript",
+      ts: "typescript",
+      sh: "bash",
+      shell: "bash",
+      ps1: "powershell",
+      py: "python",
+      rs: "rust",
+      yml: "yaml",
+      md: "markdown",
+      "c++": "cpp",
+      dockerfile: "docker",
+    };
+    $$("pre > code", els.rendered).forEach((code) => {
+      const pre = code.parentElement;
+      if (!pre || pre.closest(".code-block")) return;
+      const raw = (code.className.match(/language-([\w+#.-]+)/) || [])[1] || "";
+      const lang = aliases[raw.toLowerCase()] || raw.toLowerCase();
+      if (lang && window.Prism && Prism.languages[lang]) {
+        try {
+          Prism.highlightElement(code);
+        } catch { /* keep the plain code block readable */ }
+      }
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block";
+      pre.replaceWith(wrapper);
+      const head = document.createElement("div");
+      head.className = "code-head";
+      const label = document.createElement("span");
+      label.className = "code-lang";
+      label.textContent = lang || "text";
+      const copy = document.createElement("button");
+      copy.className = "code-copy";
+      copy.type = "button";
+      copy.title = "Copy code";
+      copy.innerHTML = icon("copy");
+      copy.addEventListener("click", async () => {
+        const ok = await copyToClipboard(code.textContent);
+        toast(ok ? "Code copied" : "Could not copy code");
+      });
+      head.appendChild(label);
+      head.appendChild(copy);
+      wrapper.appendChild(head);
+      wrapper.appendChild(pre);
+    });
+    refreshIcons();
+  };
+
   const wrapImages = () => {
     $$("img", els.rendered).forEach((img) => {
       if (img.closest("figure")) return;
@@ -829,6 +900,7 @@
     renderDiagramInspector();
     await decorateDiagrams(token);
     if (token !== state.renderToken) return;
+    decorateCodeBlocks();
     await resolveImages(token);
   };
 

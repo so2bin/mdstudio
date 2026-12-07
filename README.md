@@ -14,6 +14,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Folder workspace** — create folders, drag notes between folders, right-click a note to delete it, and switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
 - **Themes** — Paper, Sepia, and Night palettes, remembered between launches.
 - **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents.
+- **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
 - **Outline** — heading navigation generated from the document.
@@ -24,9 +25,11 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ![Night theme](docs/screenshots/night.png)
 
+![Syntax-highlighted code block](docs/screenshots/code.png)
+
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.1](https://github.com/so2bin/mdstudio/releases/tag/v0.1.1). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.2](https://github.com/so2bin/mdstudio/releases/tag/v0.1.2). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 
@@ -90,7 +93,7 @@ The visual system comes from a Stitch draft: warm paper `#F7F3EA`, ink `#1E1C19`
 
 ## 中文说明
 
-MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直接打开磁盘上的 `.md` 文件夹，不上传、不绑定账号；支持源码编辑、渲染阅读、左右分栏，以及 Mermaid / Graphviz 图表。
+MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直接打开磁盘上的 `.md` 文件夹，不上传、不绑定账号；支持源码编辑、渲染阅读、左右分栏、代码块语法高亮，以及 Mermaid / Graphviz 图表。
 
 渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px，默认 880 px），松开后自动记住，双击恢复 880 px。这一版还加入了 Paper / Sepia / Night 主题切换、文件夹新建、笔记拖拽移动、右键删除、Vault 切换菜单，并修复了长文档在源码与渲染视图中的滚动问题。
 

@@ -17,6 +17,16 @@
   --red: #b3261e;
   --source-bg: #fbfaf6;
   --paper-hover: #fffdf9;
+  --code-bg: #f4f0e7;
+  --code-head-bg: #efece3;
+  --code-comment: #8e8a81;
+  --code-punct: #6b665c;
+  --code-keyword: #2f6f62;
+  --code-string: #8a5a1f;
+  --code-number: #a45a32;
+  --code-function: #a66b24;
+  --code-tag: #b04a3a;
+  --code-builtin: #7a5c2e;
   --reading-width: 880px;
   --ui: "Lato", "Segoe UI", system-ui, sans-serif;
   --serif: "Cormorant", Georgia, "Times New Roman", serif;
@@ -851,6 +861,16 @@ html[data-theme="sepia"] {
   --amber-soft: #f7e0c4;
   --source-bg: #f7ead5;
   --paper-hover: #fff7e9;
+  --code-bg: #f0e1c8;
+  --code-head-bg: #ead8bb;
+  --code-comment: #8e7a63;
+  --code-punct: #756453;
+  --code-keyword: #2f6f62;
+  --code-string: #8a5a1f;
+  --code-number: #a45a32;
+  --code-function: #9a5f1d;
+  --code-tag: #a94435;
+  --code-builtin: #6f542b;
 }
 html[data-theme="night"] {
   color-scheme: dark;
@@ -872,6 +892,16 @@ html[data-theme="night"] {
   --red: #e28b82;
   --source-bg: #1a1815;
   --paper-hover: #2b2721;
+  --code-bg: #141210;
+  --code-head-bg: #1d1a16;
+  --code-comment: #8e8476;
+  --code-punct: #b0a698;
+  --code-keyword: #8fc4b5;
+  --code-string: #d9b37a;
+  --code-number: #e0a17a;
+  --code-function: #e6c27a;
+  --code-tag: #e28b82;
+  --code-builtin: #c8b487;
 }
 html[data-theme="night"] ::-webkit-scrollbar-thumb { background: #4a4339; border: 3px solid transparent; background-clip: padding-box; }
 html[data-theme="night"] ::-webkit-scrollbar-thumb:hover { background: #5c5347; border: 3px solid transparent; background-clip: padding-box; }
@@ -993,3 +1023,86 @@ html[data-theme="night"] .diagram-source { color: #4b4337; }
 }
 .note-row.dragging { opacity: .42; }
 .diagram-canvas { background: #fefcf8; }
+
+/* ---------- syntax-highlighted code ---------- */
+.code-block {
+  margin: 19px 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--code-bg);
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  height: 31px;
+  padding: 0 10px 0 13px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--code-head-bg);
+}
+.code-lang {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.code-copy {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  opacity: .55;
+}
+.code-copy:hover { background: var(--paper-high); color: var(--ink); opacity: 1; }
+.code-copy .lucide { width: 13px; height: 13px; }
+.code-block pre {
+  margin: 0;
+  padding: 17px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.code-block pre code { color: inherit; }
+
+/* Prism token palette, tuned to the MD Studio paper/ink system */
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata { color: var(--code-comment); font-style: italic; }
+.token.punctuation { color: var(--code-punct); }
+.token.namespace { opacity: .72; }
+.token.property,
+.token.tag,
+.token.constant,
+.token.symbol,
+.token.deleted { color: var(--code-tag); }
+.token.boolean,
+.token.number { color: var(--code-number); }
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin,
+.token.inserted { color: var(--code-string); }
+.token.operator,
+.token.entity,
+.token.url { color: var(--code-keyword); }
+.token.atrule,
+.token.attr-value,
+.token.keyword { color: var(--code-keyword); }
+.token.function,
+.token.class-name { color: var(--code-function); }
+.token.regex,
+.token.important,
+.token.variable { color: var(--code-number); }
+.token.important,
+.token.bold { font-weight: 700; }
+.token.italic { font-style: italic; }
