@@ -74,10 +74,6 @@ const serializer = new MarkdownSerializer({
     state.write("  \n");
   },
   table(state, node) {
-    if (state.out && !state.out.endsWith("\n\n")) {
-      if (!state.out.endsWith("\n")) state.out += "\n";
-      state.out += "\n";
-    }
     const rows = [];
     node.forEach((row) => {
       const cells = [];
@@ -85,17 +81,23 @@ const serializer = new MarkdownSerializer({
       rows.push(cells);
     });
     if (!rows.length) return;
+    state.ensureNewLine();
+    state.write("");
+    if (state.out && !state.out.endsWith("\n\n")) state.out += "\n";
+    const prefix = state.delim || "";
+    const writeLine = (line) => {
+      state.out += prefix + line + "\n";
+      state.startOfLine = true;
+    };
     const width = Math.max(...rows.map((row) => row.length));
     const padded = rows.map((row) => {
       while (row.length < width) row.push("");
       return row;
     });
-    state.write(`| ${padded[0].join(" | ")} |\n`);
-    state.write(`| ${padded[0].map(() => "---").join(" | ")} |\n`);
-    for (let i = 1; i < padded.length; i++) {
-      state.write(`| ${padded[i].join(" | ")} |\n`);
-    }
-    state.closeBlock(node);
+    writeLine(`| ${padded[0].join(" | ")} |`);
+    writeLine(`| ${padded[0].map(() => "---").join(" | ")} |`);
+    for (let i = 1; i < padded.length; i++) writeLine(`| ${padded[i].join(" | ")} |`);
+    state.closed = node;
   },
 }, defaultMarkdownSerializer.marks);
 
