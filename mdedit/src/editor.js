@@ -46,10 +46,13 @@ const parser = new MarkdownParser(schema, markdownIt, {
 });
 
 const serializeCell = (state, cell) => {
+  const oldDelim = state.delim;
+  state.delim = "";
   const start = state.out.length;
   state.renderInline(cell);
   const text = state.out.slice(start);
   state.out = state.out.slice(0, start);
+  state.delim = oldDelim;
   return text.replace(/\|/g, "\\|").replace(/\n+/g, " ").trim();
 };
 
