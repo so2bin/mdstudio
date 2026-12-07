@@ -1186,6 +1186,52 @@
       : { prefix: "", body: String(content || "") };
   };
 
+  let mdeditDiagramId = 0;
+
+  const fileToBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(reader.error || new Error("Could not read image"));
+    reader.readAsDataURL(file);
+  });
+
+  const highlightMdeditCode = (source, language) => {
+    const key = String(language || "").toLowerCase();
+    const grammar = window.Prism && window.Prism.languages
+      ? (window.Prism.languages[key] || window.Prism.languages.plaintext)
+      : null;
+    if (!grammar || !window.Prism) return escapeHtml(source);
+    try {
+      return window.Prism.highlight(source, grammar, key);
+    } catch {
+      return escapeHtml(source);
+    }
+  };
+
+  const renderMdeditDiagram = async (source, language) => {
+    const lang = String(language || "").toLowerCase();
+    if (lang === "mermaid") {
+      const id = `mdedit-${++mdeditDiagramId}`;
+      const result = await mermaid.render(id, source);
+      document.querySelectorAll('[id^="dmdedit-"]').forEach((node) => node.remove());
+      return DOMPurify.sanitize(result.svg, {
+        USE_PROFILES: { svg: true, svgFilters: true },
+        ADD_TAGS: ["style"],
+        ADD_ATTR: ["style"],
+      });
+    }
+    const viz = new Viz();
+    const svg = await viz.renderString(source, { engine: "dot" });
+    return DOMPurify.sanitize(svg, {
+      USE_PROFILES: { svg: true, svgFilters: true },
+      ADD_TAGS: ["style"],
+      ADD_ATTR: ["style"],
+    });
+  };
+
   const mountMdedit = (content) => {
     if (!window.MDEdit) {
       toast("Mdedit is unavailable in this build.");
@@ -1215,6 +1261,18 @@
       resolveImage: async (src) => {
         const data = await invoke("read_asset", { path: src });
         return data;
+      },
+      highlightCode: highlightMdeditCode,
+      renderDiagram: renderMdeditDiagram,
+      openDiagram: (svg, title) => openDiagramViewer(svg, title),
+      onImageFile: async (file) => {
+        try {
+          const data = await fileToBase64(file);
+          return await invoke("save_asset", { name: file.name || "pasted-image.png", data });
+        } catch (err) {
+          toast(`Could not add image: ${err}`);
+          return null;
+        }
       },
     });
     return true;

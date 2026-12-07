@@ -1611,3 +1611,137 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
   color: var(--faint);
   pointer-events: none;
 }
+
+/* ---------- Mdedit code blocks and diagram nodes ---------- */
+.mdedit-code-block {
+  overflow: hidden;
+  margin: 20px 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper-hi);
+}
+.mdedit-code-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-low);
+}
+.mdedit-code-label {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.mdedit-code-actions { display: flex; gap: 2px; margin-left: auto; }
+.mdedit-code-actions button {
+  height: 23px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+.mdedit-code-actions button:hover { background: var(--paper-high); color: var(--ink); }
+.mdedit-code-actions button[hidden] { display: none; }
+.mdedit-code-preview { padding: 10px 12px; }
+.mdedit-code-preview[hidden] { display: none; }
+.mdedit-code-pre {
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.mdedit-code-loading,
+.mdedit-code-error {
+  padding: 14px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.mdedit-code-error { color: var(--red); }
+.mdedit-code-source-wrap {
+  margin: 0;
+  padding: 11px 14px;
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.mdedit-code-source-wrap[hidden] { display: none; }
+.mdedit-code-source { outline: none; }
+.mdedit-code-preview svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+
+/* ---------- Mdedit slash menu ---------- */
+.mdedit-slash-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 220px;
+  max-height: 270px;
+  padding: 5px;
+  overflow: auto;
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  background: var(--paper-hi);
+  box-shadow: 0 12px 36px rgba(30, 28, 25, .16);
+}
+.mdedit-slash-menu[hidden] { display: none; }
+.mdedit-slash-title {
+  padding: 6px 8px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.mdedit-slash-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 31px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-align: left;
+}
+.mdedit-slash-item:hover,
+.mdedit-slash-item.active { background: var(--teal-soft); color: var(--teal); }
+.mdedit-slash-item kbd {
+  margin-left: auto;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+/* ---------- Mdedit GFM tables ---------- */
+.mdedit-prosemirror table {
+  width: 100%;
+  margin: 18px 0;
+  border-collapse: collapse;
+  font-family: var(--ui);
+  font-size: 12px;
+}
+.mdedit-prosemirror th,
+.mdedit-prosemirror td {
+  min-width: 80px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.mdedit-prosemirror th { background: var(--paper-low); color: var(--ink); font-weight: 700; }
+.mdedit-prosemirror td { color: var(--ink-soft); }
+.mdedit-prosemirror .selectedCell::after { background: var(--teal-soft); opacity: .55; }

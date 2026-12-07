@@ -1,6 +1,6 @@
 # Mdedit: in-place editing in the rendered view
 
-Status: **MVP shipped in v0.1.7**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
+Status: **MVP shipped in v0.1.8**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
 
 ## What ships now
 
@@ -8,11 +8,13 @@ Status: **MVP shipped in v0.1.7**. The editor is a bundled ProseMirror view that
 - Click a paragraph, heading, list item, quote, code block, or image in the reading column and edit in place.
 - Bold, italic, inline code, undo/redo, and standard Markdown block editing shortcuts.
 - Frontmatter is stripped before editing and prepended byte-for-byte on save.
-- Fenced code language is preserved, including `mermaid` and `dot` fences.
+- Fenced code language is preserved, including `mermaid` and `dot` fences. Code blocks get a highlighted preview with Edit/Copy controls; Mermaid and DOT blocks render a live preview with an Open fullscreen button.
+- GFM tables parse and serialize back to Markdown pipe tables; slash-menu insertion creates a 3×3 table.
+- A slash menu inserts headings, lists, quotes, code blocks, tables, and dividers.
+- Pasted/dropped image files are written to the vault `assets/` folder and inserted as Markdown images.
 - Images resolve through the existing Rust `read_asset` command, so they work from a local vault.
 - The existing autosave (`save_note`), dirty/save-status UI, word count, outline, reading width, themes, and reading-font settings all continue to work.
 - Unsupported constructs are blocked with a clear message instead of risking data loss:
-  - GFM tables
   - task lists
   - strikethrough
   - footnotes
@@ -62,19 +64,20 @@ The editor is not a second source of truth. Each transaction serializes back to 
 
 ## Current limitations
 
-- Tables/task lists/strikethrough/footnotes/raw HTML are guarded, not supported.
-- Mermaid and DOT blocks appear as fenced code in Mdedit; use Rendered for the fullscreen diagram viewer.
-- Code blocks are editable as plain text and are not syntax-highlighted inside Mdedit yet.
+- Task lists, strikethrough, footnotes, and raw HTML are guarded, not supported.
+- Table alignment markers are normalized away by the Markdown serializer.
+- Mermaid and DOT blocks render as node views; their fullscreen viewer is available from the block header.
+- Code blocks are editable via an Edit toggle; the read-only preview is syntax-highlighted with Prism.
 - Wiki links remain plain text while editing; Rendered still resolves them.
-- There is no slash menu, image paste/drop, or block drag handle yet.
+- The slash menu covers block creation; there is no block drag handle or selection toolbar yet.
+- Image paste/drop has basic flow; progress and drag-over feedback are future polish.
 
 ## Next phases
 
-1. **Syntax highlighting and block chrome** for fenced code in Mdedit.
-2. **Diagram node views** that show a rendered Mermaid/DOT preview with an edit-source toggle.
-3. **GFM support**: tables, task lists, strikethrough; either extend the schema or move to Milkdown.
-4. **Slash menu** and image paste/drop into `assets/`.
-5. **Milkdown evaluation** if collaboration, block handles, or richer Markdown extensions become necessary.
+1. **Task lists, strikethrough, and footnotes** in the GFM schema.
+2. **Table cell alignment and richer table editing** (row/column commands, alignment preservation).
+3. **Image paste/drop polish**: progress, type validation, and drag-over feedback.
+4. **Milkdown evaluation** if collaboration, block handles, or richer Markdown extensions become necessary.
 
 ## Verification checklist
 

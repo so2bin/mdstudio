@@ -19,7 +19,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Collapsible panels** — hide the library rail or outline inspector from the top bar; the preference is remembered.
 - **Settings** — bottom-left entry for the local vault location, reading font (Editorial / Humanist / System), and reading size (16–24 px).
 - **Diagram viewer** — open Mermaid and Graphviz diagrams fullscreen, then zoom, reset, and drag to pan.
-- **Mdedit** — click prose, headings, lists, quotes, or code directly in the reading column. Frontmatter and fence languages are preserved; tables, task lists, raw HTML, and footnotes stay in Source for safety.
+- **Mdedit** — click prose, headings, lists, quotes, code, tables, or images directly in the reading column. Frontmatter and fence languages are preserved; tables are supported, while task lists, strikethrough, raw HTML, and footnotes stay in Source for safety. Code blocks get a highlighted preview and Mermaid/DOT blocks render inline with an edit toggle.
 - **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; long outlines get their own scroll area, and the reading-width handle stays fixed at the viewport edge.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer.
@@ -44,7 +44,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.7](https://github.com/so2bin/mdstudio/releases/tag/v0.1.7). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.8](https://github.com/so2bin/mdstudio/releases/tag/v0.1.8). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 

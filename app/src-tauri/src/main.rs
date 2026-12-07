@@ -729,6 +729,47 @@ fn backlinks(state: State<'_, AppState>, path: String) -> Result<Vec<Backlink>, 
 }
 
 #[tauri::command]
+fn save_asset(state: State<'_, AppState>, name: String, data: String) -> Result<String, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let raw = name.rsplit(['/', '\\']).next().unwrap_or("image.png");
+    let ext = Path::new(raw)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("png")
+        .to_ascii_lowercase();
+    if !["png", "jpg", "jpeg", "gif", "webp", "svg"].contains(&ext.as_str()) {
+        return Err("Unsupported image type".into());
+    }
+    let stem = Path::new(raw)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("image")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .collect::<String>();
+    let stem = if stem.trim().is_empty() { "image".to_string() } else { stem };
+    let encoded = data.rsplit(',').next().unwrap_or(&data);
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| "Invalid image data")?;
+    if bytes.len() > 25 * 1024 * 1024 {
+        return Err("Image is larger than 25 MB".into());
+    }
+    let assets = vault.join("assets");
+    fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+    let mut candidate = assets.join(format!("{stem}.{ext}"));
+    let mut index = 2;
+    while candidate.exists() {
+        candidate = assets.join(format!("{stem}-{index}.{ext}"));
+        index += 1;
+    }
+    fs::write(&candidate, bytes).map_err(|e| e.to_string())?;
+    let relative = candidate.strip_prefix(&vault).map_err(|_| "Path escapes the vault")?;
+    Ok(to_slash(relative))
+}
+
+#[tauri::command]
 fn read_asset(state: State<'_, AppState>, path: String) -> Result<String, String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
@@ -795,7 +836,8 @@ fn main() {
             save_note,
             create_note,
             backlinks,
-            read_asset
+            read_asset,
+            save_asset
         ])
         .run(tauri::generate_context!())
         .expect("error while running MD Studio");
