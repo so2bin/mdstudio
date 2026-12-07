@@ -11,12 +11,15 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Local vault** — open any folder of Markdown files, or start with the bundled sample vault.
 - **Three views** — rendered reading view, CodeMirror source editor, and a side-by-side split view.
 - **Adjustable reading width** — the default reading column is 880 px. Drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 880 px.
-- **Folder workspace** — create folders, select a folder as the target for new notes, drag notes between folders or use the right-click **Move to folder…** action, right-click a note to delete it, and switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
+- **Folder workspace** — create folders, select a folder as the target for new notes, drag notes between folders or use the right-click **Move to folder…** action. Right-click a folder for new note/subfolder, rename, and empty-folder delete; right-click a note to delete it. Switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
 - **Full-text search** — searches note bodies as well as titles and tags; empty searches show a clear reset action.
-- **Themes** — Paper, Sepia, and Night palettes, remembered between launches; Mermaid and Graphviz cards adapt to Night.
+- **Themes** — Paper, Sepia, and Night palettes, remembered between launches; the custom title bar, quote surfaces, and Mermaid/Graphviz cards adapt to Night.
+- **Collapsible panels** — hide the library rail or outline inspector from the top bar; the preference is remembered.
+- **Settings** — bottom-left entry for the local vault location, reading font (Editorial / Humanist / System), and reading size (16–24 px).
+- **Diagram viewer** — open Mermaid and Graphviz diagrams fullscreen, then zoom, reset, and drag to pan.
 - **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; long outlines get their own scroll area, and the reading-width handle stays fixed at the viewport edge.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
-- **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector.
+- **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
 - **Outline** — heading navigation generated from the document.
 - **Autosave** — edits are written back to plain `.md` files after a short debounce; `Ctrl/Cmd+S` saves immediately.
@@ -26,19 +29,27 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ![Night theme](docs/screenshots/night.png)
 
+![Fullscreen diagram viewer](docs/screenshots/diagram-viewer.png)
+
+![Workspace settings](docs/screenshots/settings.png)
+
+![Folder actions menu](docs/screenshots/folder-menu.png)
+
 ![Syntax-highlighted code block](docs/screenshots/code.png)
 
 ![Chinese Microsoft YaHei and English Newsreader](docs/screenshots/fonts.png)
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.5](https://github.com/so2bin/mdstudio/releases/tag/v0.1.5). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.6](https://github.com/so2bin/mdstudio/releases/tag/v0.1.6). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 
 This is the **PC desktop implementation** of the Stitch design draft. The design and architecture notes live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`design/stitch/`](design/stitch/).
 
-Implemented: local folder vault, source/rendered/split editor, independent scrolling, folder creation, note drag-and-drop, right-click delete, vault switcher, Paper/Sepia/Night themes, Mermaid, Graphviz, outline, backlinks, wiki links, adjustable reading width, autosave, sample vault.
+Implemented: local folder vault, source/rendered/split editor, independent scrolling, folder creation/rename/delete, note drag-and-drop, note/folder context menus, vault switcher, Paper/Sepia/Night themes, Mermaid, Graphviz, fullscreen diagram viewer, collapsible panels, settings, outline, backlinks, wiki links, adjustable reading width, autosave, sample vault.
+
+**Mdedit** (in-place editing in the rendered view) is researched in [`docs/MDEDIT.md`](docs/MDEDIT.md); the recommended implementation is a Markdown-native ProseMirror/Milkdown mode rather than a contenteditable shortcut. It is not enabled in this build yet.
 
 Not enabled in this build: S3 / OSS remote sync, encrypted revision manifests, mobile clients, and collaborative editing. The UI currently reports **Local vault** rather than pretending a remote sync is active. The planned storage and sync design is documented in [`docs/DESIGN.md`](docs/DESIGN.md).
 

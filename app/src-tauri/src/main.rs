@@ -544,6 +544,55 @@ fn create_folder(state: State<'_, AppState>, folder: String) -> Result<(), Strin
 }
 
 #[tauri::command]
+fn rename_folder(state: State<'_, AppState>, path: String, new_name: String) -> Result<String, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let src = safe_path(&vault, &path)?;
+    if !src.is_dir() {
+        return Err("That path is not a folder".into());
+    }
+    let new_name = new_name.trim();
+    if new_name.is_empty()
+        || new_name.contains('/')
+        || new_name.contains('\\')
+        || new_name == "."
+        || new_name == ".."
+        || !is_safe_relative(new_name)
+    {
+        return Err("Enter a folder name without slashes or '..'".into());
+    }
+    let parent = src.parent().ok_or("Invalid folder path")?;
+    let dest = parent.join(new_name);
+    if dest.exists() {
+        return Err("A file or folder with that name already exists".into());
+    }
+    fs::rename(&src, &dest).map_err(|e| e.to_string())?;
+    let rel = dest.strip_prefix(&vault).map_err(|_| "Path escapes the vault")?;
+    Ok(to_slash(rel))
+}
+
+#[tauri::command]
+fn delete_folder(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_path(&vault, &path)?;
+    if !target.is_dir() {
+        return Err("That path is not a folder".into());
+    }
+    if target == vault {
+        return Err("The vault root cannot be deleted".into());
+    }
+    let has_children = fs::read_dir(&target)
+        .map_err(|e| e.to_string())?
+        .next()
+        .is_some();
+    if has_children {
+        return Err("Folder is not empty".into());
+    }
+    fs::remove_dir(&target).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn delete_note(state: State<'_, AppState>, path: String) -> Result<(), String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
@@ -738,6 +787,8 @@ fn main() {
             get_vault,
             search_notes,
             create_folder,
+            rename_folder,
+            delete_folder,
             delete_note,
             move_note,
             read_note,

@@ -23,6 +23,14 @@
     themeBtn: $("#themeBtn"),
     themeMenu: $("#themeMenu"),
     contextMenu: $("#contextMenu"),
+    folderContextMenu: $("#folderContextMenu"),
+    folderContextName: $("#folderContextName"),
+    settingsBtn: $("#settingsBtn"),
+    settingsModal: $("#settingsModal"),
+    settingsVaultPath: $("#settingsVaultPath"),
+    fontOptions: $("#fontOptions"),
+    fontSizeRange: $("#fontSizeRange"),
+    fontSizeValue: $("#fontSizeValue"),
     crumbs: $("#crumbs"),
     saveState: $("#saveState"),
     viewToggle: $("#viewToggle"),
@@ -60,7 +68,12 @@
       catch { return []; }
     })(),
     contextPath: null,
+    folderContextPath: null,
     selectedFolder: "",
+    leftCollapsed: localStorage.getItem("mdstudio.leftCollapsed") === "1",
+    rightCollapsed: localStorage.getItem("mdstudio.rightCollapsed") === "1",
+    readingFont: localStorage.getItem("mdstudio.readingFont") || "editorial",
+    readingSize: Number(localStorage.getItem("mdstudio.readingSize") || 19),
     searchQuery: "",
     searchResults: [],
     searchReady: false,
@@ -76,6 +89,7 @@
     previewTimer: null,
     width: 880,
     preferredWidth: 880,
+    diagram: { zoom: 1, base: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, previousFocus: null },
     dragging: false,
     dragStartX: 0,
     dragStartWidth: 880,
@@ -579,7 +593,7 @@
       const open = state.openFolders.has(folder);
       const selected = state.selectedFolder === folder;
       return `<div class="folder-group">
-        <button class="folder-row ${open ? "" : "closed"} ${selected ? "selected" : ""}" data-folder="${escapeHtml(folder)}">
+        <button class="folder-row ${open ? "" : "closed"} ${selected ? "selected" : ""}" data-folder="${escapeHtml(folder)}" title="Right-click for folder actions">
           ${icon("folder")}
           <span class="folder-name">${escapeHtml(folder)}/</span>
           <span class="chev">${icon("chevron-down")}</span>
@@ -595,6 +609,17 @@
         if (state.openFolders.has(folder)) state.openFolders.delete(folder);
         else state.openFolders.add(folder);
         renderSidebar();
+      });
+      btn.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        openFolderContextMenu(event.clientX, event.clientY, btn.dataset.folder);
+      });
+      btn.addEventListener("keydown", (event) => {
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault();
+          const rect = btn.getBoundingClientRect();
+          openFolderContextMenu(rect.left + 8, rect.bottom + 2, btn.dataset.folder);
+        }
       });
       btn.addEventListener("dragover", (event) => {
         if (!event.dataTransfer) return;
@@ -1076,6 +1101,7 @@
           ${icon(lang === "mermaid" ? "workflow" : "git-branch")}
           <span>${lang === "mermaid" ? "MERMAID" : "GRAPHVIZ"} · DIAGRAM</span>
           <span class="diagram-engine">${lang === "mermaid" ? "flowchart" : "dot"}</span>
+          <button class="diagram-full" type="button" title="Open fullscreen" aria-label="Open diagram fullscreen">${icon("expand")}</button>
         </div>
         <div class="diagram-canvas"><div class="diagram-loading">Rendering diagram…</div></div>
       `;
@@ -1108,6 +1134,10 @@
       } finally {
         document.querySelectorAll('[id^="dmmd-"]').forEach((node) => node.remove());
       }
+      $(".diagram-full", figure).addEventListener("click", () => {
+        const svg = canvas.querySelector("svg");
+        if (svg) openDiagramViewer(svg, `${lang === "mermaid" ? "Mermaid" : "Graphviz"} · diagram`);
+      });
     }
     refreshIcons();
   };
@@ -1391,6 +1421,66 @@
     modal.addEventListener("keydown", onModalKey);
   });
 
+  const updateDiagramTransform = () => {
+    const d = state.diagram;
+    const transform = $("#diagramTransform");
+    if (transform) transform.style.transform = `translate(${d.panX}px, ${d.panY}px) scale(${d.zoom})`;
+    const label = $("#diagramZoomReset");
+    if (label) label.textContent = `${Math.round(d.zoom * 100)}%`;
+  };
+
+  const fitDiagram = () => {
+    const viewport = $("#diagramViewport");
+    const svg = $("#diagramTransform svg");
+    if (!viewport || !svg) return;
+    const rect = viewport.getBoundingClientRect();
+    const width = parseFloat(svg.style.width) || svg.getBoundingClientRect().width || 800;
+    const height = parseFloat(svg.style.height) || svg.getBoundingClientRect().height || 600;
+    const base = Math.max(0.2, Math.min(3, (rect.width - 90) / width, (rect.height - 90) / height));
+    state.diagram.base = base;
+    state.diagram.zoom = base;
+    state.diagram.panX = 0;
+    state.diagram.panY = 0;
+    updateDiagramTransform();
+  };
+
+  const setDiagramZoom = (zoom) => {
+    state.diagram.zoom = Math.max(0.2, Math.min(5, zoom));
+    updateDiagramTransform();
+  };
+
+  const closeDiagramViewer = () => {
+    const modal = $("#diagramModal");
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    $("#diagramTransform").replaceChildren();
+    const previous = state.diagram.previousFocus;
+    if (previous && previous.focus) previous.focus();
+  };
+
+  const openDiagramViewer = (svg, title) => {
+    const modal = $("#diagramModal");
+    const transform = $("#diagramTransform");
+    if (!modal || !transform || !svg) return;
+    const viewBox = svg.viewBox && svg.viewBox.baseVal;
+    const rect = svg.getBoundingClientRect();
+    const width = (viewBox && viewBox.width) || rect.width || 800;
+    const height = (viewBox && viewBox.height) || rect.height || 600;
+    const clone = svg.cloneNode(true);
+    clone.style.width = `${width}px`;
+    clone.style.height = `${height}px`;
+    clone.style.maxWidth = "none";
+    clone.style.maxHeight = "none";
+    transform.replaceChildren(clone);
+    $("#diagramViewerTitle").textContent = title;
+    state.diagram.previousFocus = document.activeElement;
+    modal.hidden = false;
+    requestAnimationFrame(() => {
+      fitDiagram();
+      $("#diagramClose").focus();
+    });
+  };
+
   const openMoveModal = (path) => {
     const note = noteByPath(path);
     if (!note) return;
@@ -1452,15 +1542,21 @@
     const focusedVault = els.vaultMenu.contains(document.activeElement);
     const focusedTheme = els.themeMenu.contains(document.activeElement);
     const focusedContext = els.contextMenu.contains(document.activeElement);
+    const focusedFolder = els.folderContextMenu.contains(document.activeElement);
     els.vaultMenu.hidden = true;
     els.themeMenu.hidden = true;
     els.contextMenu.hidden = true;
+    els.folderContextMenu.hidden = true;
     els.vaultBtn.setAttribute("aria-expanded", "false");
     els.themeBtn.setAttribute("aria-expanded", "false");
     if (focusedVault) els.vaultBtn.focus();
     if (focusedTheme) els.themeBtn.focus();
     if (focusedContext && state.contextPath) {
       const row = $(`.note-row[data-path="${CSS.escape(state.contextPath)}"]`);
+      if (row) row.focus();
+    }
+    if (focusedFolder && state.folderContextPath) {
+      const row = $(`.folder-row[data-folder="${CSS.escape(state.folderContextPath)}"]`);
       if (row) row.focus();
     }
   };
@@ -1546,6 +1642,86 @@
     }
   };
 
+  const readingFontStacks = {
+    editorial: '"Newsreader", "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", Georgia, serif',
+    sans: '"Source Sans 3", "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif',
+    system: '"Segoe UI", "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", sans-serif',
+  };
+
+  const applyReadingPrefs = () => {
+    const font = readingFontStacks[state.readingFont] ? state.readingFont : "editorial";
+    state.readingFont = font;
+    state.readingSize = Math.max(16, Math.min(24, Number(state.readingSize) || 19));
+    document.documentElement.style.setProperty("--reading-font", readingFontStacks[font]);
+    document.documentElement.style.setProperty("--reading-size", `${state.readingSize}px`);
+    document.documentElement.dataset.readingFont = font;
+    localStorage.setItem("mdstudio.readingFont", font);
+    localStorage.setItem("mdstudio.readingSize", String(state.readingSize));
+    $$("#fontOptions .font-option").forEach((btn) => btn.classList.toggle("active", btn.dataset.readingFont === font));
+    if (els.fontSizeRange) els.fontSizeRange.value = String(state.readingSize);
+    if (els.fontSizeValue) els.fontSizeValue.textContent = `${state.readingSize} px`;
+    requestAnimationFrame(positionChrome);
+  };
+
+  const applySidebarState = () => {
+    app.dataset.left = state.leftCollapsed ? "closed" : "open";
+    app.dataset.right = state.rightCollapsed ? "closed" : "open";
+    const left = $("#toggleLeft");
+    const right = $("#toggleRight");
+    if (left) {
+      left.setAttribute("aria-pressed", String(!state.leftCollapsed));
+      left.title = state.leftCollapsed ? "Show library" : "Hide library";
+    }
+    if (right) {
+      right.setAttribute("aria-pressed", String(!state.rightCollapsed));
+      right.title = state.rightCollapsed ? "Show inspector" : "Hide inspector";
+    }
+    localStorage.setItem("mdstudio.leftCollapsed", state.leftCollapsed ? "1" : "0");
+    localStorage.setItem("mdstudio.rightCollapsed", state.rightCollapsed ? "1" : "0");
+    requestAnimationFrame(() => {
+      applyWidth(state.preferredWidth, false);
+      positionChrome();
+      if (state.editor && state.mode !== "rendered") state.editor.refresh();
+    });
+  };
+
+  const openSettings = () => {
+    const modal = els.settingsModal;
+    if (!modal) return;
+    if (els.settingsVaultPath) {
+      els.settingsVaultPath.textContent = state.vault ? state.vault.path : "No vault open";
+      els.settingsVaultPath.title = state.vault ? state.vault.path : "";
+    }
+    applyReadingPrefs();
+    modal.hidden = false;
+    const previousFocus = document.activeElement;
+    const closeBtn = $("#settingsClose");
+    const finish = () => {
+      modal.hidden = true;
+      modal.removeEventListener("pointerdown", onBackdrop);
+      modal.removeEventListener("keydown", onKey);
+      closeBtn.removeEventListener("click", finish);
+      if (previousFocus && previousFocus.focus) previousFocus.focus();
+    };
+    const onBackdrop = (event) => { if (event.target === modal) finish(); };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); finish(); }
+      if (event.key === "Tab") {
+        const focusable = [...modal.querySelectorAll("button, input")];
+        if (!focusable.length) return;
+        const index = focusable.indexOf(document.activeElement);
+        if (index >= 0) {
+          event.preventDefault();
+          focusable[(index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length].focus();
+        }
+      }
+    };
+    closeBtn.addEventListener("click", finish);
+    modal.addEventListener("pointerdown", onBackdrop);
+    modal.addEventListener("keydown", onKey);
+    setTimeout(() => modal.querySelector(".font-option.active")?.focus(), 20);
+  };
+
   const openContextMenu = (x, y, path) => {
     closePopovers();
     state.contextPath = path;
@@ -1610,10 +1786,10 @@
     }
   };
 
-  const createFolder = async () => {
+  const createFolder = async (parent = "") => {
     const name = await openInputModal({
-      kicker: "NEW FOLDER",
-      title: "Create a folder",
+      kicker: parent ? "NEW SUBFOLDER" : "NEW FOLDER",
+      title: parent ? `New folder in ${parent}/` : "Create a folder",
       copy: "Folders are ordinary directories inside your vault. Drop notes onto them to move them.",
       label: "Folder name",
       value: "new-folder",
@@ -1621,15 +1797,104 @@
     });
     if (!name) return;
     try {
-      await invoke("create_folder", { folder: name });
+      const folderName = (parent ? `${parent.replace(/\/$/, "")}/${name}` : name).replace(/^\/|\/$/g, "");
+      await invoke("create_folder", { folder: folderName });
       await refreshVault();
-      const folderName = name.replace(/^\/|\/$/g, "");
       state.openFolders.add(folderName);
       state.selectedFolder = folderName;
       renderSidebar();
-      toast(`Created ${name}/`);
+      toast(`Created ${folderName}/`);
     } catch (err) {
       toast(`Could not create folder: ${err}`);
+    }
+  };
+
+  const createNoteFlow = async (folderOverride = null) => {
+    const title = await openNewNoteModal();
+    if (!title || !title.trim()) return;
+    try {
+      const folder = folderOverride !== null
+        ? folderOverride
+        : (state.selectedFolder || (state.current && state.current.folder) || (state.folders[0] || ""));
+      const note = await invoke("create_note", { folder, title: title.trim() });
+      await refreshVault();
+      state.openFolders.add(folder);
+      state.selectedFolder = folder;
+      renderSidebar();
+      renderRecent();
+      await openNote(note.path);
+    } catch (err) {
+      toast(`Could not create note: ${err}`);
+    }
+  };
+
+  const openFolderContextMenu = (x, y, folder) => {
+    closePopovers();
+    state.folderContextPath = folder;
+    els.folderContextName.textContent = `${folder}/`;
+    els.folderContextMenu.hidden = false;
+    const rect = els.folderContextMenu.getBoundingClientRect();
+    els.folderContextMenu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 12))}px`;
+    els.folderContextMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 12))}px`;
+    refreshIcons();
+    requestAnimationFrame(() => els.folderContextMenu.querySelector(".context-item")?.focus());
+  };
+
+  const renameFolder = async (folder) => {
+    const current = state.current && state.current.path;
+    const name = await openInputModal({
+      kicker: "RENAME FOLDER",
+      title: "Rename folder",
+      copy: "The folder and its notes will keep their contents; only the folder name changes.",
+      label: "New folder name",
+      value: folder.split("/").pop(),
+      button: "Rename folder",
+    });
+    if (!name) return;
+    try {
+      const newFolder = await invoke("rename_folder", { path: folder, newName: name });
+      await refreshVault();
+      if (state.selectedFolder === folder || state.selectedFolder.startsWith(`${folder}/`)) {
+        state.selectedFolder = newFolder + state.selectedFolder.slice(folder.length);
+        state.openFolders.add(state.selectedFolder);
+      }
+      if (current && current.startsWith(`${folder}/`)) {
+        state.current = null;
+        await openNote(newFolder + current.slice(folder.length));
+      } else {
+        renderSidebar();
+      }
+      toast(`Renamed to ${newFolder}/`);
+    } catch (err) {
+      toast(`Could not rename folder: ${err}`);
+    }
+  };
+
+  const deleteFolder = async (folder) => {
+    const ok = await confirmAction({
+      kicker: "DELETE FOLDER",
+      title: `Delete “${folder}/”?`,
+      copy: "Only empty folders can be deleted. Notes and files inside will block the deletion.",
+      button: "Delete folder",
+    });
+    if (!ok) return;
+    try {
+      const current = state.current && state.current.path;
+      await invoke("delete_folder", { path: folder });
+      const info = await refreshVault();
+      if (state.selectedFolder === folder || state.selectedFolder.startsWith(`${folder}/`)) {
+        state.selectedFolder = (state.current && state.current.folder) || (info.folders[0] || "");
+      }
+      renderSidebar();
+      if (current && current.startsWith(`${folder}/`)) {
+        state.current = null;
+        const next = featuredNote(info.notes);
+        if (next) await openNote(next.path);
+        else showEmptyVault(info);
+      }
+      toast("Folder deleted");
+    } catch (err) {
+      toast(`Could not delete folder: ${err}`);
     }
   };
 
@@ -1646,6 +1911,45 @@
         if (!event.target.closest(".window-controls")) currentWindow.toggleMaximize();
       });
     }
+    $("#diagramClose").addEventListener("click", closeDiagramViewer);
+    $("#diagramZoomIn").addEventListener("click", () => setDiagramZoom(state.diagram.zoom * 1.25));
+    $("#diagramZoomOut").addEventListener("click", () => setDiagramZoom(state.diagram.zoom / 1.25));
+    $("#diagramZoomReset").addEventListener("click", fitDiagram);
+    $("#diagramModal").addEventListener("pointerdown", (event) => {
+      if (event.target === $("#diagramModal")) closeDiagramViewer();
+    });
+    const diagramViewport = $("#diagramViewport");
+    diagramViewport.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const d = state.diagram;
+      d.dragging = true;
+      d.startX = event.clientX;
+      d.startY = event.clientY;
+      d.originX = d.panX;
+      d.originY = d.panY;
+      diagramViewport.classList.add("dragging");
+      diagramViewport.setPointerCapture(event.pointerId);
+    });
+    diagramViewport.addEventListener("pointermove", (event) => {
+      const d = state.diagram;
+      if (!d.dragging) return;
+      d.panX = d.originX + event.clientX - d.startX;
+      d.panY = d.originY + event.clientY - d.startY;
+      updateDiagramTransform();
+    });
+    const endDiagramDrag = (event) => {
+      state.diagram.dragging = false;
+      diagramViewport.classList.remove("dragging");
+      if (diagramViewport.hasPointerCapture(event.pointerId)) diagramViewport.releasePointerCapture(event.pointerId);
+    };
+    diagramViewport.addEventListener("pointerup", endDiagramDrag);
+    diagramViewport.addEventListener("pointercancel", endDiagramDrag);
+    diagramViewport.addEventListener("dblclick", fitDiagram);
+    diagramViewport.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      setDiagramZoom(state.diagram.zoom * factor);
+    }, { passive: false });
     const searchKbd = $("#searchKbd");
     if (searchKbd) {
       searchKbd.textContent = /Mac|iPhone|iPad/i.test(navigator.platform || "") ? "⌘K" : "Ctrl K";
@@ -1701,6 +2005,30 @@
       }
     });
 
+    $("#toggleLeft").addEventListener("click", () => {
+      state.leftCollapsed = !state.leftCollapsed;
+      applySidebarState();
+    });
+    $("#toggleRight").addEventListener("click", () => {
+      state.rightCollapsed = !state.rightCollapsed;
+      applySidebarState();
+    });
+    els.settingsBtn.addEventListener("click", openSettings);
+    $("#settingsChangeVault").addEventListener("click", () => {
+      $("#settingsClose").click();
+      openVaultPicker();
+    });
+    $$("#fontOptions .font-option").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.readingFont = btn.dataset.readingFont;
+        applyReadingPrefs();
+      });
+    });
+    els.fontSizeRange.addEventListener("input", () => {
+      state.readingSize = Number(els.fontSizeRange.value);
+      applyReadingPrefs();
+    });
+
     els.vaultBtn.addEventListener("click", (event) => {
       event.stopPropagation();
       const willOpen = els.vaultMenu.hidden;
@@ -1745,22 +2073,8 @@
       });
     });
 
-    els.newNoteBtn.addEventListener("click", async () => {
-      const title = await openNewNoteModal();
-      if (!title || !title.trim()) return;
-      try {
-        const folder = state.selectedFolder || (state.current && state.current.folder) || (state.folders[0] || "");
-        const note = await invoke("create_note", { folder, title: title.trim() });
-        await refreshVault();
-        state.openFolders.add(folder);
-        renderSidebar();
-        renderRecent();
-        await openNote(note.path);
-      } catch (err) {
-        toast(`Could not create note: ${err}`);
-      }
-    });
-    els.newFolderBtn.addEventListener("click", createFolder);
+    els.newNoteBtn.addEventListener("click", () => createNoteFlow());
+    els.newFolderBtn.addEventListener("click", () => createFolder());
 
     els.contextMenu.addEventListener("click", async (event) => {
       const item = event.target.closest("button[data-action]");
@@ -1788,11 +2102,43 @@
       items[next]?.focus();
     });
 
+    els.folderContextMenu.addEventListener("click", async (event) => {
+      const item = event.target.closest("button[data-folder-action]");
+      if (!item) return;
+      const folder = state.folderContextPath;
+      closePopovers();
+      if (!folder) return;
+      if (item.dataset.folderAction === "new-note") await createNoteFlow(folder);
+      if (item.dataset.folderAction === "new-folder") await createFolder(folder);
+      if (item.dataset.folderAction === "rename") await renameFolder(folder);
+      if (item.dataset.folderAction === "delete") await deleteFolder(folder);
+    });
+    els.folderContextMenu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePopovers();
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      const items = $$(".context-item", els.folderContextMenu);
+      const index = items.indexOf(document.activeElement);
+      const next = event.key === "ArrowDown"
+        ? (index + 1) % items.length
+        : (index - 1 + items.length) % items.length;
+      items[next]?.focus();
+    });
+
     document.addEventListener("click", (event) => {
-      if (!event.target.closest(".popover, #vaultBtn, #themeBtn, #contextMenu")) closePopovers();
+      if (!event.target.closest(".popover, #vaultBtn, #themeBtn, #contextMenu, #folderContextMenu")) closePopovers();
     });
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      const diagramModal = $("#diagramModal");
+      if (diagramModal && !diagramModal.hidden) {
+        closeDiagramViewer();
+        return;
+      }
       const confirmModal = $("#confirmModal");
       const noteModal = $("#noteModal");
       if (confirmModal && !confirmModal.hidden) {
@@ -1840,6 +2186,8 @@
     bindUI();
     initEditor();
     setupWidthDrag();
+    applyReadingPrefs();
+    applySidebarState();
     initMermaid();
     applyTheme(state.theme);
     refreshIcons();
