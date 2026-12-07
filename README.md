@@ -11,9 +11,10 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Local vault** — open any folder of Markdown files, or start with the bundled sample vault.
 - **Three views** — rendered reading view, CodeMirror source editor, and a side-by-side split view.
 - **Adjustable reading width** — the default reading column is 880 px. Drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 880 px.
-- **Folder workspace** — create folders, drag notes between folders, right-click a note to delete it, and switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
-- **Themes** — Paper, Sepia, and Night palettes, remembered between launches.
-- **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents.
+- **Folder workspace** — create folders, select a folder as the target for new notes, drag notes between folders, right-click a note to delete it, and switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
+- **Full-text search** — searches note bodies as well as titles and tags; empty searches show a clear reset action.
+- **Themes** — Paper, Sepia, and Night palettes, remembered between launches; Mermaid and Graphviz cards adapt to Night.
+- **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; long outlines get their own scroll area, and the reading-width handle stays fixed at the viewport edge.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
@@ -31,7 +32,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.3](https://github.com/so2bin/mdstudio/releases/tag/v0.1.3). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.4](https://github.com/so2bin/mdstudio/releases/tag/v0.1.4). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 

@@ -8,6 +8,7 @@ dist/
 
 # local tooling
 cua/
+qa/
 .playwright-mcp/
 node_modules/
 *.log

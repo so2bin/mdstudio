@@ -69,18 +69,47 @@ fn safe_path(vault: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(canon)
 }
 
+fn validate_existing_ancestors(vault: &Path, path: &Path) -> Result<(), String> {
+    let mut current = vault.to_path_buf();
+    let rel = path.strip_prefix(vault).map_err(|_| "Path escapes the vault")?;
+    for component in rel.components() {
+        match component {
+            Component::Normal(name) => {
+                current.push(name);
+                if current.exists() {
+                    let canon = current.canonicalize().map_err(|e| e.to_string())?;
+                    if !canon.starts_with(vault) {
+                        return Err("Path escapes the vault".into());
+                    }
+                }
+            }
+            Component::CurDir => {}
+            _ => return Err("Invalid path".into()),
+        }
+    }
+    Ok(())
+}
+
 fn safe_target(vault: &Path, rel: &str) -> Result<PathBuf, String> {
     if !is_safe_relative(rel) {
         return Err("Invalid path".into());
     }
     let target = vault.join(rel);
     let parent = target.parent().ok_or("Invalid path")?;
+    validate_existing_ancestors(vault, parent)?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let parent = parent.canonicalize().map_err(|e| e.to_string())?;
     if !parent.starts_with(vault) {
         return Err("Path escapes the vault".into());
     }
-    Ok(parent.join(target.file_name().ok_or("Invalid file name")?))
+    let target = parent.join(target.file_name().ok_or("Invalid file name")?);
+    if target.exists() {
+        let canon = target.canonicalize().map_err(|e| e.to_string())?;
+        if !canon.starts_with(vault) {
+            return Err("Path escapes the vault".into());
+        }
+    }
+    Ok(target)
 }
 
 fn parse_frontmatter(content: &str) -> (Vec<String>, String) {
@@ -461,6 +490,35 @@ fn open_vault(state: State<'_, AppState>, path: String) -> Result<VaultInfo, Str
 }
 
 #[tauri::command]
+fn search_notes(state: State<'_, AppState>, query: String) -> Result<Vec<NoteMeta>, String> {
+    let needle = query.trim().to_lowercase();
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let mut notes = Vec::new();
+    walk_notes(&vault, &vault, &mut notes);
+    let mut matches = Vec::new();
+    for note in notes {
+        let Ok(path) = safe_path(&vault, &note.path) else { continue };
+        let Ok(content) = fs::read_to_string(path) else { continue };
+        let haystack = format!(
+            "{} {} {} {}",
+            note.title,
+            note.tags.join(" "),
+            note.excerpt,
+            content
+        ).to_lowercase();
+        if haystack.contains(&needle) {
+            matches.push(note);
+        }
+    }
+    matches.sort_by(|a, b| b.modified.cmp(&a.modified));
+    Ok(matches)
+}
+
+#[tauri::command]
 fn get_vault(state: State<'_, AppState>) -> Result<VaultInfo, String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.clone();
@@ -476,6 +534,7 @@ fn create_folder(state: State<'_, AppState>, folder: String) -> Result<(), Strin
         return Err("Enter a folder name without slashes or '..'".into());
     }
     let target = vault.join(rel);
+    validate_existing_ancestors(&vault, &target)?;
     fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     let canon = target.canonicalize().map_err(|e| e.to_string())?;
     if !canon.starts_with(&vault) {
@@ -550,7 +609,7 @@ fn create_note(state: State<'_, AppState>, folder: String, title: String) -> Res
     let folder = folder.trim_matches('/').to_string();
     let mut slug = String::new();
     for ch in title.to_lowercase().chars() {
-        if ch.is_ascii_alphanumeric() {
+        if ch.is_alphanumeric() {
             slug.push(ch);
         } else if ch.is_whitespace() || ch == '-' || ch == '_' {
             if !slug.ends_with('-') {
@@ -646,6 +705,7 @@ fn main() {
             pick_vault,
             open_vault,
             get_vault,
+            search_notes,
             create_folder,
             delete_note,
             move_note,
