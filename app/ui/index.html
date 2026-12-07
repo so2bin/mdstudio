@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -76,6 +76,7 @@
         </div>
         <div class="vault-path" id="vaultPath">Local folder</div>
       </div>
+      <div class="panel-resizer" id="leftResizer" role="separator" aria-orientation="vertical" aria-label="Resize library panel" tabindex="0"></div>
     </aside>
 
     <main class="main">
@@ -105,6 +106,17 @@
           <button class="icon-btn" id="syncBtn" title="Storage status"><span data-lucide="hard-drive"></span></button>
         </div>
       </header>
+
+      <button class="outline-fab" id="outlineToggle" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open outline">
+        <span data-lucide="list"></span><span>Outline</span>
+      </button>
+      <div class="floating-outline" id="floatingOutline" role="dialog" aria-label="Page outline" hidden>
+        <div class="floating-outline-head">
+          <span>ON THIS PAGE</span>
+          <button class="floating-outline-close" id="outlineClose" type="button" aria-label="Close outline"><span data-lucide="x"></span></button>
+        </div>
+        <nav id="outline" class="outline"></nav>
+      </div>
 
       <section class="stage" id="stage">
         <div class="source-pane" id="sourcePane">
@@ -141,10 +153,6 @@
 
     <aside class="inspector">
       <section class="ins-section">
-        <div class="ins-head">OUTLINE</div>
-        <nav id="outline" class="outline"></nav>
-      </section>
-      <section class="ins-section">
         <div class="ins-head">BACKLINKS <span id="backlinkCount">0</span></div>
         <div id="backlinks" class="backlinks"></div>
       </section>
@@ -152,6 +160,7 @@
         <div class="ins-head">DIAGRAM SOURCE <span id="diagramLang">mermaid</span></div>
         <pre id="diagramSource" class="diagram-source">No diagram in this note.</pre>
       </section>
+      <div class="panel-resizer" id="rightResizer" role="separator" aria-orientation="vertical" aria-label="Resize inspector panel" tabindex="0"></div>
     </aside>
   </div>
 
@@ -297,8 +306,8 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="vendor/mdedit.js?v=8"></script>
-  <script src="app.js?v=21"></script>
+  <script src="vendor/mdedit.js?v=10"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
 

@@ -45,6 +45,10 @@
     widthGrip: $("#widthGrip"),
     widthBadge: $("#widthBadge"),
     outline: $("#outline"),
+    outlineToggle: $("#outlineToggle"),
+    floatingOutline: $("#floatingOutline"),
+    leftResizer: $("#leftResizer"),
+    rightResizer: $("#rightResizer"),
     backlinks: $("#backlinks"),
     backlinkCount: $("#backlinkCount"),
     diagramLang: $("#diagramLang"),
@@ -73,6 +77,10 @@
     selectedFolder: "",
     leftCollapsed: localStorage.getItem("mdstudio.leftCollapsed") === "1",
     rightCollapsed: localStorage.getItem("mdstudio.rightCollapsed") === "1",
+    sidebarWidth: Number(localStorage.getItem("mdstudio.sidebarWidth") || 252),
+    inspectorWidth: Number(localStorage.getItem("mdstudio.inspectorWidth") || 260),
+    noteOrder: {},
+    outlineOpen: false,
     readingFont: localStorage.getItem("mdstudio.readingFont") || "editorial",
     readingSize: Number(localStorage.getItem("mdstudio.readingSize") || 19),
     searchQuery: "",
@@ -523,10 +531,32 @@
   /* data / library                                                     */
   /* ------------------------------------------------------------------ */
 
+  const saveNoteOrder = () => {
+    try {
+      const key = "mdstudio.noteOrder.v1";
+      const all = JSON.parse(localStorage.getItem(key) || "{}");
+      all[(state.vault && state.vault.path) || ""] = state.noteOrder;
+      localStorage.setItem(key, JSON.stringify(all));
+    } catch {
+      // Ordering is a convenience; a storage failure must not block the app.
+    }
+  };
+
+  const loadNoteOrder = (vault) => {
+    try {
+      const key = "mdstudio.noteOrder.v1";
+      const all = JSON.parse(localStorage.getItem(key) || "{}");
+      state.noteOrder = all[(vault && vault.path) || ""] || {};
+    } catch {
+      state.noteOrder = {};
+    }
+  };
+
   const applyVault = (vault) => {
     state.vault = vault;
     state.notes = vault.notes || [];
     state.folders = vault.folders || [];
+    loadNoteOrder(vault);
     state.notes.sort((a, b) => (b.modified || 0) - (a.modified || 0));
     rememberVault(vault);
     els.vaultName.textContent = vault.name || "Personal";
@@ -583,6 +613,17 @@
       const key = note.folder || "";
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(note);
+    }
+    for (const [folder, list] of groups) {
+      const manual = state.noteOrder[folder] || [];
+      list.sort((a, b) => {
+        const ai = manual.indexOf(a.path);
+        const bi = manual.indexOf(b.path);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return 1;
+        if (bi !== -1) return -1;
+        return (b.modified || 0) - (a.modified || 0);
+      });
     }
     const order = Array.from(groups.keys()).sort((a, b) => {
       if (a === "") return 1;
@@ -644,11 +685,28 @@
 
   const noteRow = (note) => {
     const active = state.current && state.current.path === note.path;
-    return `<button class="note-row ${active ? "active" : ""}" draggable="true" data-path="${escapeHtml(note.path)}" title="${escapeHtml(note.title)}">
+    return `<button class="note-row ${active ? "active" : ""}" draggable="true" data-path="${escapeHtml(note.path)}" data-folder="${escapeHtml(note.folder || "")}" title="${escapeHtml(note.title)}">
       ${icon("file-text")}
       <span class="note-title">${escapeHtml(note.title)}</span>
       ${active ? '<span class="active-dot"></span>' : ""}
     </button>`;
+  };
+
+  const reorderNote = (sourcePath, targetPath, after = false) => {
+    if (!sourcePath || !targetPath || sourcePath === targetPath) return;
+    const source = noteByPath(sourcePath);
+    const target = noteByPath(targetPath);
+    if (!source || !target || source.folder !== target.folder) return;
+    const rows = $$(`.note-row[data-folder="${CSS.escape(source.folder || "")}"]`, els.folderTree);
+    const paths = rows.map((row) => row.dataset.path).filter((path) => path !== sourcePath);
+    const targetIndex = paths.indexOf(targetPath);
+    if (targetIndex < 0) return;
+    paths.splice(targetIndex + (after ? 1 : 0), 0, sourcePath);
+    state.noteOrder[source.folder || ""] = paths;
+    saveNoteOrder();
+    renderSidebar();
+    renderRecent();
+    toast("Note order updated");
   };
 
   const bindNoteRows = () => {
@@ -670,7 +728,29 @@
         event.dataTransfer.setData("text/mdstudio-note", btn.dataset.path);
         btn.classList.add("dragging");
       });
-      btn.addEventListener("dragend", () => btn.classList.remove("dragging"));
+      btn.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer || !Array.from(event.dataTransfer.types).includes("text/mdstudio-note")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = btn.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2;
+        btn.classList.toggle("drop-before", !after);
+        btn.classList.toggle("drop-after", after);
+      });
+      btn.addEventListener("dragleave", () => btn.classList.remove("drop-before", "drop-after"));
+      btn.addEventListener("drop", (event) => {
+        const source = event.dataTransfer && event.dataTransfer.getData("text/mdstudio-note");
+        if (!source) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = btn.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2;
+        btn.classList.remove("drop-before", "drop-after");
+        reorderNote(source, btn.dataset.path, after);
+      });
+      btn.addEventListener("dragend", () => {
+        btn.classList.remove("dragging", "drop-before", "drop-after");
+      });
     });
   };
 
@@ -1336,6 +1416,7 @@
     }
     updateStatus();
     renderDocMeta();
+    requestAnimationFrame(positionChrome);
   };
 
   const loadBacklinks = async (path, token) => {
@@ -1376,7 +1457,11 @@
   const clampWidth = (width) => Math.max(540, Math.min(maxWidth(), Math.round(width)));
 
   const positionChrome = () => {
-    if (!els.paper || !["rendered", "mdedit"].includes(state.mode)) return;
+    if (!els.paper) return;
+    if (!["rendered", "mdedit"].includes(state.mode)) {
+      positionOutlineChrome();
+      return;
+    }
     const paper = els.paper.getBoundingClientRect();
     const preview = els.previewPane.getBoundingClientRect();
     const top = preview.top + 34;
@@ -1384,6 +1469,7 @@
     els.widthGrip.style.top = `${Math.round(top)}px`;
     els.widthBadge.style.left = `${Math.round(Math.min(paper.right - 62, window.innerWidth - 76))}px`;
     els.widthBadge.style.top = `${Math.round(top - 31)}px`;
+    positionOutlineChrome();
   };
 
   const applyWidth = (width, persist = true) => {
@@ -1412,7 +1498,7 @@
     state.preferredWidth = state.width;
 
     els.widthGrip.addEventListener("pointerdown", (event) => {
-      if (state.mode !== "rendered") return;
+      if (!["rendered", "mdedit"].includes(state.mode)) return;
       event.preventDefault();
       state.dragging = true;
       state.dragStartX = event.clientX;
@@ -1450,7 +1536,7 @@
     });
 
     els.widthGrip.addEventListener("keydown", (event) => {
-      if (state.mode !== "rendered") return;
+      if (!["rendered", "mdedit"].includes(state.mode)) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
         const step = event.shiftKey ? 60 : 20;
@@ -1825,6 +1911,112 @@
     requestAnimationFrame(positionChrome);
   };
 
+  const applyPanelWidths = (persist = true) => {
+    const maxLeft = Math.min(380, Math.max(220, window.innerWidth * 0.34));
+    const maxRight = Math.min(400, Math.max(220, window.innerWidth * 0.34));
+    state.sidebarWidth = Math.max(180, Math.min(maxLeft, Number(state.sidebarWidth) || 252));
+    state.inspectorWidth = Math.max(200, Math.min(maxRight, Number(state.inspectorWidth) || 260));
+    document.documentElement.style.setProperty("--sidebar-width", `${state.sidebarWidth}px`);
+    document.documentElement.style.setProperty("--inspector-width", `${state.inspectorWidth}px`);
+    if (persist) {
+      localStorage.setItem("mdstudio.sidebarWidth", String(state.sidebarWidth));
+      localStorage.setItem("mdstudio.inspectorWidth", String(state.inspectorWidth));
+    }
+    requestAnimationFrame(() => {
+      applyWidth(state.preferredWidth, false);
+      positionChrome();
+    });
+  };
+
+  const positionOutlineChrome = () => {
+    const fab = els.outlineToggle;
+    const panel = els.floatingOutline;
+    if (!fab || !panel) return;
+    // The page button is hidden in source mode; split/rendered/mdedit all share the preview column.
+    const show = state.mode !== "source";
+    fab.hidden = !show;
+    if (!show) {
+      panel.hidden = true;
+      state.outlineOpen = false;
+      fab.setAttribute("aria-expanded", "false");
+      return;
+    }
+    const rect = els.previewPane.getBoundingClientRect();
+    const fabWidth = fab.getBoundingClientRect().width || 78;
+    fab.style.left = `${Math.round(Math.max(12, rect.right - fabWidth - 14))}px`;
+    fab.style.top = `${Math.round(rect.top + 76)}px`;
+    panel.style.left = `${Math.round(Math.max(12, rect.right - 264))}px`;
+    panel.style.top = `${Math.round(rect.top + 114)}px`;
+  };
+
+  const closeOutline = () => {
+    state.outlineOpen = false;
+    if (els.floatingOutline) els.floatingOutline.hidden = true;
+    if (els.outlineToggle) els.outlineToggle.setAttribute("aria-expanded", "false");
+  };
+
+  const setupPanelResize = () => {
+    const startDrag = (side, event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const startX = event.clientX;
+      const startWidth = side === "left" ? state.sidebarWidth : state.inspectorWidth;
+      const resizer = side === "left" ? els.leftResizer : els.rightResizer;
+      resizer.setPointerCapture(event.pointerId);
+      document.body.classList.add("resizing-panel");
+      resizer.classList.add("active");
+      const move = (moveEvent) => {
+        const dx = moveEvent.clientX - startX;
+        if (side === "left") {
+          state.sidebarWidth = startWidth + dx;
+        } else {
+          state.inspectorWidth = startWidth - dx;
+        }
+        applyPanelWidths(false);
+      };
+      const end = () => {
+        resizer.removeEventListener("pointermove", move);
+        resizer.removeEventListener("pointerup", end);
+        resizer.removeEventListener("pointercancel", end);
+        document.body.classList.remove("resizing-panel");
+        resizer.classList.remove("active");
+        applyPanelWidths(true);
+      };
+      resizer.addEventListener("pointermove", move);
+      resizer.addEventListener("pointerup", end);
+      resizer.addEventListener("pointercancel", end);
+    };
+    if (els.leftResizer) els.leftResizer.addEventListener("pointerdown", (event) => startDrag("left", event));
+    if (els.rightResizer) els.rightResizer.addEventListener("pointerdown", (event) => startDrag("right", event));
+    [["leftResizer", "left"], ["rightResizer", "right"]].forEach(([id, side]) => {
+      const el = $("#" + id);
+      if (!el) return;
+      el.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === "Home") {
+          if (side === "left") state.sidebarWidth = 180;
+          else state.inspectorWidth = 200;
+        } else if (event.key === "End") {
+          if (side === "left") state.sidebarWidth = 380;
+          else state.inspectorWidth = 400;
+        } else {
+          const delta = event.key === "ArrowRight" ? 16 : -16;
+          if (side === "left") state.sidebarWidth += delta;
+          else state.inspectorWidth -= delta;
+        }
+        applyPanelWidths(true);
+      });
+      el.addEventListener("dblclick", () => {
+        if (side === "left") state.sidebarWidth = 252;
+        else state.inspectorWidth = 260;
+        applyPanelWidths(true);
+      });
+    });
+    window.addEventListener("resize", () => applyPanelWidths(false));
+  };
+
   const applySidebarState = () => {
     app.dataset.left = state.leftCollapsed ? "closed" : "open";
     app.dataset.right = state.rightCollapsed ? "closed" : "open";
@@ -1843,6 +2035,7 @@
     requestAnimationFrame(() => {
       applyWidth(state.preferredWidth, false);
       positionChrome();
+      positionOutlineChrome();
       if (state.editor && state.mode !== "rendered") state.editor.refresh();
     });
   };
@@ -2167,6 +2360,18 @@
       }
     });
 
+    els.outlineToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      state.outlineOpen = !state.outlineOpen;
+      els.floatingOutline.hidden = !state.outlineOpen;
+      els.outlineToggle.setAttribute("aria-expanded", String(state.outlineOpen));
+      positionOutlineChrome();
+    });
+    $("#outlineClose").addEventListener("click", closeOutline);
+    document.addEventListener("click", (event) => {
+      if (!state.outlineOpen) return;
+      if (!event.target.closest("#floatingOutline, #outlineToggle")) closeOutline();
+    });
     $("#toggleLeft").addEventListener("click", () => {
       state.leftCollapsed = !state.leftCollapsed;
       applySidebarState();
@@ -2306,6 +2511,10 @@
         closeDiagramViewer();
         return;
       }
+      if (state.outlineOpen) {
+        closeOutline();
+        return;
+      }
       const confirmModal = $("#confirmModal");
       const noteModal = $("#noteModal");
       if (confirmModal && !confirmModal.hidden) {
@@ -2353,6 +2562,8 @@
     bindUI();
     initEditor();
     setupWidthDrag();
+    setupPanelResize();
+    applyPanelWidths();
     applyReadingPrefs();
     applySidebarState();
     initMermaid();

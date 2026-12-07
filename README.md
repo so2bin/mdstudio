@@ -13,14 +13,15 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Local vault** — open any folder of Markdown files, or start with the bundled sample vault.
 - **Four views** — rendered reading view, CodeMirror source editor, side-by-side split, and **Mdedit** in-place editing.
 - **Adjustable reading width** — the default reading column is 880 px. Drag the vertical grip at the right edge of the rendered article to set the body width from 540 px to 1120 px. The width is remembered between launches; double-click the grip to reset to 880 px.
-- **Folder workspace** — create folders, select a folder as the target for new notes, drag notes between folders or use the right-click **Move to folder…** action. Right-click a folder for new note/subfolder, rename, and empty-folder delete; right-click a note to delete it. Switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
+- **Folder workspace** — create folders, select a folder as the target for new notes, drag notes between folders or use the right-click **Move to folder…** action. Notes default to newest-edited first and can be reordered by dragging. Right-click a folder for new note/subfolder, rename, and empty-folder delete; right-click a note to delete it. Switch vaults from the **Personal** menu instead of being forced into an OS folder dialog.
 - **Full-text search** — searches note bodies as well as titles and tags; empty searches show a clear reset action.
 - **Themes** — Paper, Sepia, and Night palettes, remembered between launches; the custom title bar, quote surfaces, and Mermaid/Graphviz cards adapt to Night.
-- **Collapsible panels** — hide the library rail or outline inspector from the top bar; the preference is remembered.
+- **Resizable panels** — drag the inner edge of the library rail or inspector to set its width; widths and collapse state are remembered. The inspector now focuses on backlinks and diagram source.
 - **Settings** — bottom-left entry for the local vault location, reading font (Editorial / Humanist / System), and reading size (16–24 px).
 - **Diagram viewer** — open Mermaid and Graphviz diagrams fullscreen, then zoom, reset, and drag to pan.
-- **Mdedit** — click prose, headings, lists, quotes, code, tables, or images directly in the reading column. Frontmatter and fence languages are preserved; tables are supported, while task lists, strikethrough, raw HTML, and footnotes stay in Source for safety. Code blocks get a highlighted preview and Mermaid/DOT blocks render inline with an edit toggle.
-- **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; long outlines get their own scroll area, and the reading-width handle stays fixed at the viewport edge.
+- **Mdedit** — click prose, headings, lists, quotes, code, tables, or images directly in the reading column. Frontmatter and fence languages are preserved; tables are supported, while task lists, strikethrough, raw HTML, and footnotes stay in Source for safety. Code blocks get a highlighted preview and Mermaid/DOT blocks render inline with an edit toggle; `/` opens a block menu; pasted images go to `assets/`.
+- **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; the reading-width handle stays fixed at the viewport edge.
+- **Floating outline** — the redundant right-rail outline is now a page-level **Outline** button that opens a floating on-this-page panel.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
@@ -31,6 +32,8 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 ![Source and rendered split view](docs/screenshots/split.png)
 
 ![Night theme](docs/screenshots/night.png)
+
+![Floating page outline](docs/screenshots/outline.png)
 
 ![Fullscreen diagram viewer](docs/screenshots/diagram-viewer.png)
 
@@ -44,7 +47,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.9](https://github.com/so2bin/mdstudio/releases/tag/v0.1.9). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.2.0](https://github.com/so2bin/mdstudio/releases/tag/v0.2.0). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 

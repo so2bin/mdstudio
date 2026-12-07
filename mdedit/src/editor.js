@@ -13,7 +13,7 @@ import {
   defaultMarkdownSerializer,
   schema as baseSchema,
 } from "prosemirror-markdown";
-import { tableEditing, tableNodes } from "prosemirror-tables";
+import { addRowAfter, isInTable, tableEditing, tableNodes } from "prosemirror-tables";
 
 const tableSpecs = tableNodes({
   tableGroup: "block",
@@ -454,8 +454,20 @@ export const mount = (el, markdown, options = {}) => {
       }
       return false;
     },
-    handleKeyDown(_, event) {
-      return slash ? slash.keydown(event) : false;
+    handleKeyDown(editor, event) {
+      if (slash && slash.keydown(event)) return true;
+      if (event.key === "Enter" && isInTable(editor.state)) {
+        if (event.ctrlKey || event.metaKey) {
+          event.preventDefault();
+          editor.dispatch(editor.state.tr.replaceSelectionWith(schema.nodes.hard_break.create()));
+          return true;
+        }
+        if (!event.shiftKey) {
+          event.preventDefault();
+          return addRowAfter(editor.state, editor.dispatch, editor);
+        }
+      }
+      return false;
     },
     handleDOMEvents: {
       click(_, event) {
