@@ -1,6 +1,6 @@
 # Mdedit: in-place editing in the rendered view
 
-Status: **MVP shipped in v0.2.4**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
+Status: **MVP shipped in v0.2.5**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
 
 ## What ships now
 
@@ -11,7 +11,7 @@ Status: **MVP shipped in v0.2.4**. The editor is a bundled ProseMirror view that
 - Fenced code language is preserved, including `mermaid` and `dot` fences. Code blocks get a highlighted preview with Edit/Copy controls; Mermaid and DOT blocks render a live preview with an Open fullscreen button.
 - GFM tables parse and serialize back to Markdown pipe tables; slash-menu insertion creates a 3×3 table. In a cell, Enter adds a row and Ctrl/Cmd+Enter inserts a soft line break. Literal `<br>`/`<br/>` inside a cell is converted to a ProseMirror hard break and serialized back as `<br>`. Tables nested in lists keep the list indentation on every row.
 - A slash menu inserts headings, lists, quotes, code blocks, tables, and dividers.
-- Pasted/dropped image files are written to the vault `assets/` folder and inserted as Markdown images. Images have a drag-resize handle and store width as `{width=50%}`.
+- Pasted/dropped image files are written to the vault `assets/` folder and inserted as Markdown images. Images have a drag-resize handle and store width as `{width=50%}`; double-clicking an image opens the fullscreen zoom/pan viewer instead of the source popover.
 - Double-clicking a block or table cell opens an editable Markdown Source popover; Apply replaces only that block/cell.
 - Images resolve through the existing Rust `read_asset` command, so they work from a local vault.
 - The existing autosave (`save_note`), dirty/save-status UI, word count, outline, reading width, themes, and reading-font settings all continue to work.

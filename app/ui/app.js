@@ -1373,6 +1373,7 @@
       highlightCode: highlightMdeditCode,
       renderDiagram: renderMdeditDiagram,
       openDiagram: (svg, title) => openDiagramViewer(svg, title),
+      openImage,
       onImageFile: async (file) => {
         try {
           const data = await fileToBase64(file);
@@ -1701,11 +1702,11 @@
 
   const fitDiagram = () => {
     const viewport = $("#diagramViewport");
-    const svg = $("#diagramTransform svg");
-    if (!viewport || !svg) return;
+    const target = $("#diagramTransform svg, #diagramTransform img");
+    if (!viewport || !target) return;
     const rect = viewport.getBoundingClientRect();
-    const width = parseFloat(svg.style.width) || svg.getBoundingClientRect().width || 800;
-    const height = parseFloat(svg.style.height) || svg.getBoundingClientRect().height || 600;
+    const width = parseFloat(target.style.width) || target.getBoundingClientRect().width || 800;
+    const height = parseFloat(target.style.height) || target.getBoundingClientRect().height || 600;
     const base = Math.max(0.2, Math.min(3, (rect.width - 90) / width, (rect.height - 90) / height));
     state.diagram.base = base;
     state.diagram.zoom = base;
@@ -1728,15 +1729,20 @@
     if (previous && previous.focus) previous.focus();
   };
 
-  const openDiagramViewer = (svg, title) => {
+  const openDiagramViewer = (target, title) => {
     const modal = $("#diagramModal");
     const transform = $("#diagramTransform");
-    if (!modal || !transform || !svg) return;
-    const viewBox = svg.viewBox && svg.viewBox.baseVal;
-    const rect = svg.getBoundingClientRect();
-    const width = (viewBox && viewBox.width) || rect.width || 800;
-    const height = (viewBox && viewBox.height) || rect.height || 600;
-    const clone = svg.cloneNode(true);
+    if (!modal || !transform || !target) return;
+    const isImage = target.tagName.toLowerCase() === "img";
+    const viewBox = !isImage && target.viewBox ? target.viewBox.baseVal : null;
+    const rect = target.getBoundingClientRect();
+    const width = isImage
+      ? (target.naturalWidth || rect.width || 800)
+      : ((viewBox && viewBox.width) || rect.width || 800);
+    const height = isImage
+      ? (target.naturalHeight || rect.height || 600)
+      : ((viewBox && viewBox.height) || rect.height || 600);
+    const clone = target.cloneNode(true);
     clone.style.width = `${width}px`;
     clone.style.height = `${height}px`;
     clone.style.maxWidth = "none";
@@ -1749,6 +1755,14 @@
       fitDiagram();
       $("#diagramClose").focus();
     });
+  };
+
+  const openImage = (src, alt = "") => {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = alt || "Image";
+    img.onload = () => openDiagramViewer(img, alt ? `Image · ${alt}` : "Image");
+    if (img.complete) openDiagramViewer(img, alt ? `Image · ${alt}` : "Image");
   };
 
   const openMoveModal = (path) => {

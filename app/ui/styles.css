@@ -1514,7 +1514,7 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
   transform-origin: center center;
   will-change: transform;
 }
-.diagram-transform svg { max-width: none !important; max-height: none !important; height: auto; }
+.diagram-transform svg, .diagram-transform img { max-width: none !important; max-height: none !important; height: auto; }
 .diagram-view-hint {
   position: absolute;
   left: 50%;

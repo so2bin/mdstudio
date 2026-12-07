@@ -724,6 +724,12 @@ export const mount = (el, markdown, options = {}) => {
       },
       dblclick(editor, event) {
         if (event.target.closest("button")) return false;
+        const image = event.target.closest(".mdedit-image-wrap img");
+        if (image && editorOptions.openImage) {
+          event.preventDefault();
+          editorOptions.openImage(image.currentSrc || image.src, image.alt || "");
+          return true;
+        }
         const coords = editor.posAtCoords({ left: event.clientX, top: event.clientY });
         if (!coords) return false;
         if (sourcePeek && sourcePeek.openAt(coords.pos)) {
