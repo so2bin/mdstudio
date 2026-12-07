@@ -19,7 +19,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
 - **Outline** — heading navigation generated from the document.
 - **Autosave** — edits are written back to plain `.md` files after a short debounce; `Ctrl/Cmd+S` saves immediately.
-- **Readable by design** — warm paper, Cormorant editorial type, Lato UI labels, Red Hat Mono source, teal and amber accents.
+- **Readable by design** — bundled Newsreader editorial type, Source Sans 3 UI labels, JetBrains Mono source, and Microsoft YaHei for Chinese text, with teal and amber accents.
 
 ![Source and rendered split view](docs/screenshots/split.png)
 
@@ -27,9 +27,11 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ![Syntax-highlighted code block](docs/screenshots/code.png)
 
+![Chinese Microsoft YaHei and English Newsreader](docs/screenshots/fonts.png)
+
 ## Download
 
-Windows x64 portable build: [MD Studio v0.1.2](https://github.com/so2bin/mdstudio/releases/tag/v0.1.2). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.1.3](https://github.com/so2bin/mdstudio/releases/tag/v0.1.3). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 
@@ -95,7 +97,7 @@ The visual system comes from a Stitch draft: warm paper `#F7F3EA`, ink `#1E1C19`
 
 MD Studio 是一个本地优先的 Markdown 阅读与写作桌面应用。它直接打开磁盘上的 `.md` 文件夹，不上传、不绑定账号；支持源码编辑、渲染阅读、左右分栏、代码块语法高亮，以及 Mermaid / Graphviz 图表。
 
-渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px，默认 880 px），松开后自动记住，双击恢复 880 px。这一版还加入了 Paper / Sepia / Night 主题切换、文件夹新建、笔记拖拽移动、右键删除、Vault 切换菜单，并修复了长文档在源码与渲染视图中的滚动问题。
+渲染阅读时，正文右侧有一条竖向拖拽把手：拖动即可调整主体宽度（540–1120 px，默认 880 px），松开后自动记住，双击恢复 880 px。中文改用微软雅黑，英文正文/标题使用本地内置的 Newsreader，界面使用 Source Sans 3，代码使用 JetBrains Mono。这一版还加入了 Paper / Sepia / Night 主题切换、文件夹新建、笔记拖拽移动、右键删除、Vault 切换菜单，并修复了长文档在源码与渲染视图中的滚动问题。
 
 当前版本聚焦 PC 桌面端，S3 / OSS 同步、移动端和协作编辑尚未启用。设计文档在 [`docs/DESIGN.md`](docs/DESIGN.md)。
 
