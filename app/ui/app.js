@@ -1145,7 +1145,11 @@
       a.addEventListener("click", (event) => {
         event.preventDefault();
         const el = document.getElementById(a.dataset.id);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!el) return;
+        const pane = els.previewPane;
+        const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 18;
+        pane.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        closeOutline();
       });
     });
   };
@@ -1164,7 +1168,18 @@
       els.outline.innerHTML = `<div class="no-backlinks">No headings</div>`;
       return;
     }
-    els.outline.innerHTML = items.map((item) => `<span class="outline-static level-${item.level}">${escapeHtml(item.text)}</span>`).join("");
+    els.outline.innerHTML = items.map((item, index) => `<button type="button" class="outline-static level-${item.level}" data-outline-index="${index}">${escapeHtml(item.text)}</button>`).join("");
+    $$("button[data-outline-index]", els.outline).forEach((button) => {
+      button.addEventListener("click", () => {
+        if (state.mode !== "mdedit") return;
+        const heading = $$(".mdedit-prosemirror h1, .mdedit-prosemirror h2, .mdedit-prosemirror h3")[Number(button.dataset.outlineIndex)];
+        if (!heading) return;
+        const pane = els.previewPane;
+        const top = heading.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 18;
+        pane.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        closeOutline();
+      });
+    });
   };
 
   const renderDiagramInspector = () => {
@@ -1944,9 +1959,9 @@
     const rect = els.previewPane.getBoundingClientRect();
     const fabWidth = fab.getBoundingClientRect().width || 78;
     fab.style.left = `${Math.round(Math.max(12, rect.right - fabWidth - 14))}px`;
-    fab.style.top = `${Math.round(rect.top + 76)}px`;
+    fab.style.top = `${Math.round(rect.top + 6)}px`;
     panel.style.left = `${Math.round(Math.max(12, rect.right - 264))}px`;
-    panel.style.top = `${Math.round(rect.top + 114)}px`;
+    panel.style.top = `${Math.round(rect.top + 44)}px`;
   };
 
   const closeOutline = () => {
@@ -2374,10 +2389,6 @@
     });
     $("#toggleLeft").addEventListener("click", () => {
       state.leftCollapsed = !state.leftCollapsed;
-      applySidebarState();
-    });
-    $("#toggleRight").addEventListener("click", () => {
-      state.rightCollapsed = !state.rightCollapsed;
       applySidebarState();
     });
     els.settingsBtn.addEventListener("click", openSettings);

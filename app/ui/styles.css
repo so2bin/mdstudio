@@ -167,7 +167,7 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
 
 .app {
   display: grid;
-  grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr) var(--inspector-width, 260px);
+  grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
   flex: 1;
   height: auto;
   min-height: 0;
@@ -1333,10 +1333,10 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
 .panel-toggles { display: flex; align-items: center; gap: 1px; }
 .panel-toggles .icon-btn { width: 26px; height: 26px; }
 .app[data-left="closed"] .sidebar { display: none; }
-.app[data-left="closed"] { grid-template-columns: 0 minmax(0, 1fr) var(--inspector-width, 260px); }
-.app[data-right="closed"] .inspector { display: none; }
-.app[data-right="closed"] { grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr) 0; }
-.app[data-left="closed"][data-right="closed"] { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.app[data-left="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
+
+
+.app[data-left="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
 
 .settings-entry {
   display: flex;
@@ -1531,23 +1531,18 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
 }
 @media (max-width: 1200px) {
   .app,
-  .app[data-left="closed"],
-  .app[data-right="closed"],
-  .app[data-left="closed"][data-right="closed"] { grid-template-columns: var(--sidebar-width, 244px) minmax(0, 1fr); }
-  .app[data-left="closed"],
-  .app[data-left="closed"][data-right="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
+  .app[data-left="closed"] { grid-template-columns: var(--sidebar-width, 244px) minmax(0, 1fr); }
+  .app[data-left="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
 }
 @media (max-width: 880px) {
   .app,
-  .app[data-left="closed"],
-  .app[data-right="closed"],
-  .app[data-left="closed"][data-right="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .app[data-left="closed"] { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* keep grid tracks stable when a sidebar is display:none */
 .sidebar { grid-column: 1; grid-row: 1; }
 .main { grid-column: 2; grid-row: 1; }
-.inspector { grid-column: 3; grid-row: 1; }
+
 @media (max-width: 880px) {
   .main { grid-column: 1; }
 }
@@ -1788,8 +1783,8 @@ body.resizing-panel { user-select: none; cursor: col-resize; }
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 9px;
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: var(--paper-hi);
@@ -1804,9 +1799,9 @@ body.resizing-panel { user-select: none; cursor: col-resize; }
   position: fixed;
   z-index: 47;
   width: 250px;
-  max-height: 54vh;
+  max-height: 68vh;
   padding: 9px;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid var(--outline);
   border-radius: 7px;
   background: var(--paper-hi);
@@ -1837,7 +1832,7 @@ body.resizing-panel { user-select: none; cursor: col-resize; }
 }
 .floating-outline-close:hover { background: var(--paper-high); color: var(--ink); }
 .floating-outline-close .lucide { width: 13px; height: 13px; }
-.floating-outline .outline { max-height: calc(54vh - 45px); overflow: auto; }
+.floating-outline .outline { max-height: 32vh; overflow: auto; }
 
 /* ---------- heading and quote color hierarchy ---------- */
 .rendered h1, .mdedit-prosemirror h1 { color: var(--heading-1); font-weight: 700; }
@@ -1857,3 +1852,28 @@ body.resizing-panel { user-select: none; cursor: col-resize; }
   border: 0;
 }
 .mdedit-code-preview .mdedit-code-pre { padding: 0; background: transparent; }
+
+/* Floating outline details */
+.floating-outline-divider { height: 1px; margin: 8px 0 6px; background: var(--rule); }
+.floating-outline-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 6px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.floating-outline-subhead span { margin-left: auto; letter-spacing: 0; font-weight: 400; }
+.floating-outline .backlinks { max-height: 16vh; overflow: auto; }
+.floating-outline .diagram-source { margin: 0; border: 1px solid var(--rule); font-size: 9.5px; }
+.outline-static {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.outline-static:hover { background: rgba(230, 226, 217, .55); color: var(--ink); }
