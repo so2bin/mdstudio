@@ -1,6 +1,6 @@
 # Mdedit: in-place editing in the rendered view
 
-Status: **MVP shipped in v0.2.1**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
+Status: **MVP shipped in v0.2.2**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
 
 ## What ships now
 
@@ -9,7 +9,7 @@ Status: **MVP shipped in v0.2.1**. The editor is a bundled ProseMirror view that
 - Bold, italic, inline code, undo/redo, and standard Markdown block editing shortcuts.
 - Frontmatter is stripped before editing and prepended byte-for-byte on save.
 - Fenced code language is preserved, including `mermaid` and `dot` fences. Code blocks get a highlighted preview with Edit/Copy controls; Mermaid and DOT blocks render a live preview with an Open fullscreen button.
-- GFM tables parse and serialize back to Markdown pipe tables; slash-menu insertion creates a 3×3 table. In a cell, Enter adds a row and Ctrl/Cmd+Enter inserts a soft line break.
+- GFM tables parse and serialize back to Markdown pipe tables; slash-menu insertion creates a 3×3 table. In a cell, Enter adds a row and Ctrl/Cmd+Enter inserts a soft line break. Literal `<br>`/`<br/>` inside a cell is converted to a ProseMirror hard break and serialized back as `<br>`.
 - A slash menu inserts headings, lists, quotes, code blocks, tables, and dividers.
 - Pasted/dropped image files are written to the vault `assets/` folder and inserted as Markdown images.
 - Images resolve through the existing Rust `read_asset` command, so they work from a local vault.
@@ -87,3 +87,17 @@ The editor is not a second source of truth. Each transaction serializes back to 
 - Test unsupported note -> Mdedit shows the guard message and stays in Source.
 - Test save failure -> content remains in the editor and note switching is blocked.
 - Test Chinese IME composition and undo/redo.
+
+
+## Source-on-click evaluation
+
+A single click in Mdedit is first a caret-placement gesture. Replacing the rendered block with raw Markdown on every click would conflict with that primary action: it would break reading flow, cause accidental syntax edits, disturb table cell selection, and fight with the slash menu and link clicks. For those reasons the current build keeps single-click as WYSIWYG editing.
+
+The recommended next interaction is a **source peek**, not a full mode switch:
+
+- `Alt+Click` (or double-click) on a block or table cell opens a small Markdown source popover.
+- The popover is editable and applies back to that block/cell with an explicit Apply action.
+- Single-click continues to place the caret and edit rendered text.
+- A `</>` action can later be added to the block chrome for discoverability.
+
+This preserves the WYSIWYG contract while giving precise source editing exactly where it is needed.

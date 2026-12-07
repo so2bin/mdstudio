@@ -4,7 +4,7 @@ import { history, undo, redo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
-import { Schema } from "prosemirror-model";
+import { Fragment, Schema } from "prosemirror-model";
 import MarkdownIt from "markdown-it";
 import {
   MarkdownParser,
@@ -49,6 +49,19 @@ const serializer = new MarkdownSerializer({
   image(state, node) {
     state.append("![" + state.esc(node.attrs.alt || "") + "](" + node.attrs.src.replace(/[\(\)]/g, "\\$&") +
       (node.attrs.title ? ' "' + node.attrs.title.replace(/"/g, '\\"') + '"' : "") + ")");
+  },
+  hard_break(state, node, parent, index) {
+    if (parent.type.name === "table_cell" || parent.type.name === "table_header") {
+      state.append("<br>");
+      return;
+    }
+    for (let i = index + 1; i < parent.childCount; i++) {
+      if (parent.child(i).type !== node.type) {
+        state.write("\\\n");
+        return;
+      }
+    }
+    state.write("  \n");
   },
   table(state, node) {
     const rows = [];
@@ -423,12 +436,47 @@ const createSlashController = (editorView) => {
   };
 };
 
+const expandBreaks = (node) => {
+  if (node.isTextblock) {
+    if (node.type.spec.code) return node;
+    const parts = [];
+    let changed = false;
+    node.forEach((child) => {
+      if (!child.isText) {
+        parts.push(child);
+        return;
+      }
+      const text = child.text || "";
+      const re = /<br\s*\/?>/gi;
+      let last = 0;
+      let match;
+      let childChanged = false;
+      while ((match = re.exec(text))) {
+        changed = true;
+        childChanged = true;
+        if (match.index > last) {
+          parts.push(schema.text(text.slice(last, match.index), child.marks));
+        }
+        parts.push(schema.nodes.hard_break.create(null, null, child.marks));
+        last = match.index + match[0].length;
+      }
+      if (last < text.length) parts.push(schema.text(text.slice(last), child.marks));
+      if (!childChanged) parts.push(child);
+    });
+    return changed ? node.copy(Fragment.fromArray(parts)) : node;
+  }
+  if (node.isLeaf) return node;
+  const children = [];
+  node.forEach((child) => children.push(expandBreaks(child)));
+  return node.copy(Fragment.fromArray(children));
+};
+
 export const mount = (el, markdown, options = {}) => {
   destroy();
   changeHandler = options.onChange || null;
   resolveImage = options.resolveImage || null;
   editorOptions = options;
-  const doc = parser.parse(markdown || "");
+  const doc = expandBreaks(parser.parse(markdown || ""));
   const state = createState(doc);
   let slash = null;
   view = new EditorView(el, {
@@ -496,7 +544,7 @@ export const getMarkdown = () =>
 
 export const setMarkdown = (markdown) => {
   if (!view) return;
-  const state = createState(parser.parse(markdown || ""));
+  const state = createState(expandBreaks(parser.parse(markdown || "")));
   view.updateState(state);
 };
 

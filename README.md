@@ -17,9 +17,9 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Full-text search** — searches note bodies as well as titles and tags; empty searches show a clear reset action.
 - **Themes** — Paper, Sepia, and Night palettes, remembered between launches; the custom title bar, quote surfaces, and Mermaid/Graphviz cards adapt to Night.
 - **Resizable library** — drag the inner edge of the left library rail to set its width; the width and collapse state are remembered. The permanent right rail has been removed.
-- **Settings** — bottom-left entry for the local vault location, reading font (Editorial / Humanist / System), and reading size (16–24 px).
+- **Settings** — bottom-left entry for the local vault location, reading font (Editorial / Humanist / System), body size (15–24 px), and independent H1/H2/H3 sizes.
 - **Diagram viewer** — open Mermaid and Graphviz diagrams fullscreen, then zoom, reset, and drag to pan.
-- **Mdedit** — click prose, headings, lists, quotes, code, tables, or images directly in the reading column. Frontmatter and fence languages are preserved; tables are supported, while task lists, strikethrough, raw HTML, and footnotes stay in Source for safety. Code blocks get a highlighted preview and Mermaid/DOT blocks render inline with an edit toggle; `/` opens a block menu; pasted images go to `assets/`.
+- **Mdedit** — click prose, headings, lists, quotes, code, tables, or images directly in the reading column. Frontmatter and fence languages are preserved; tables are supported, while task lists, strikethrough, raw HTML, and footnotes stay in Source for safety. Code blocks get a highlighted preview and Mermaid/DOT blocks render inline with an edit toggle; `/` opens a block menu; pasted images go to `assets/`; `<br>` inside table cells renders as a real line break.
 - **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; the reading-width handle stays fixed at the viewport edge.
 - **Floating page panel** — a page-level **Outline** button opens a floating panel with clickable headings plus the old backlinks and diagram-source details, so the right rail no longer takes reading space.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
@@ -47,7 +47,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.2.1](https://github.com/so2bin/mdstudio/releases/tag/v0.2.1). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.2.2](https://github.com/so2bin/mdstudio/releases/tag/v0.2.2). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 

@@ -31,6 +31,12 @@
     fontOptions: $("#fontOptions"),
     fontSizeRange: $("#fontSizeRange"),
     fontSizeValue: $("#fontSizeValue"),
+    heading1Range: $("#heading1Size"),
+    heading2Range: $("#heading2Size"),
+    heading3Range: $("#heading3Size"),
+    heading1Value: $("#heading1Value"),
+    heading2Value: $("#heading2Value"),
+    heading3Value: $("#heading3Value"),
     crumbs: $("#crumbs"),
     saveState: $("#saveState"),
     viewToggle: $("#viewToggle"),
@@ -82,7 +88,10 @@
     noteOrder: {},
     outlineOpen: false,
     readingFont: localStorage.getItem("mdstudio.readingFont") || "editorial",
-    readingSize: Number(localStorage.getItem("mdstudio.readingSize") || 19),
+    readingSize: Number(localStorage.getItem("mdstudio.readingSize") || 18),
+    heading1Size: Number(localStorage.getItem("mdstudio.heading1Size") || 42),
+    heading2Size: Number(localStorage.getItem("mdstudio.heading2Size") || 26),
+    heading3Size: Number(localStorage.getItem("mdstudio.heading3Size") || 20),
     searchQuery: "",
     searchResults: [],
     searchReady: false,
@@ -1914,15 +1923,32 @@
   const applyReadingPrefs = () => {
     const font = readingFontStacks[state.readingFont] ? state.readingFont : "editorial";
     state.readingFont = font;
-    state.readingSize = Math.max(16, Math.min(24, Number(state.readingSize) || 19));
+    const hasHeadingPrefs = localStorage.getItem("mdstudio.heading1Size") !== null;
+    if (!hasHeadingPrefs && Number(state.readingSize) === 19) state.readingSize = 18;
+    state.readingSize = Math.max(15, Math.min(24, Number(state.readingSize) || 18));
+    state.heading1Size = Math.max(28, Math.min(60, Number(state.heading1Size) || 42));
+    state.heading2Size = Math.max(18, Math.min(40, Number(state.heading2Size) || 26));
+    state.heading3Size = Math.max(14, Math.min(30, Number(state.heading3Size) || 20));
     document.documentElement.style.setProperty("--reading-font", readingFontStacks[font]);
     document.documentElement.style.setProperty("--reading-size", `${state.readingSize}px`);
+    document.documentElement.style.setProperty("--heading-1-size", `${state.heading1Size}px`);
+    document.documentElement.style.setProperty("--heading-2-size", `${state.heading2Size}px`);
+    document.documentElement.style.setProperty("--heading-3-size", `${state.heading3Size}px`);
     document.documentElement.dataset.readingFont = font;
     localStorage.setItem("mdstudio.readingFont", font);
     localStorage.setItem("mdstudio.readingSize", String(state.readingSize));
+    localStorage.setItem("mdstudio.heading1Size", String(state.heading1Size));
+    localStorage.setItem("mdstudio.heading2Size", String(state.heading2Size));
+    localStorage.setItem("mdstudio.heading3Size", String(state.heading3Size));
     $$("#fontOptions .font-option").forEach((btn) => btn.classList.toggle("active", btn.dataset.readingFont === font));
     if (els.fontSizeRange) els.fontSizeRange.value = String(state.readingSize);
     if (els.fontSizeValue) els.fontSizeValue.textContent = `${state.readingSize} px`;
+    if (els.heading1Range) els.heading1Range.value = String(state.heading1Size);
+    if (els.heading2Range) els.heading2Range.value = String(state.heading2Size);
+    if (els.heading3Range) els.heading3Range.value = String(state.heading3Size);
+    if (els.heading1Value) els.heading1Value.textContent = `${state.heading1Size} px`;
+    if (els.heading2Value) els.heading2Value.textContent = `${state.heading2Size} px`;
+    if (els.heading3Value) els.heading3Value.textContent = `${state.heading3Size} px`;
     requestAnimationFrame(positionChrome);
   };
 
@@ -2405,6 +2431,14 @@
     els.fontSizeRange.addEventListener("input", () => {
       state.readingSize = Number(els.fontSizeRange.value);
       applyReadingPrefs();
+    });
+    [["heading1Range", "heading1Size"], ["heading2Range", "heading2Size"], ["heading3Range", "heading3Size"]].forEach(([rangeKey, stateKey]) => {
+      const range = els[rangeKey];
+      if (!range) return;
+      range.addEventListener("input", () => {
+        state[stateKey] = Number(range.value);
+        applyReadingPrefs();
+      });
     });
 
     els.vaultBtn.addEventListener("click", (event) => {

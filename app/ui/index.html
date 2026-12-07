@@ -230,8 +230,16 @@
         </div>
       </div>
       <div class="settings-group">
-        <div class="settings-label">FONT SIZE <span id="fontSizeValue">19 px</span></div>
-        <input class="font-range" id="fontSizeRange" type="range" min="16" max="24" step="1" value="19">
+        <div class="settings-label">BODY SIZE <span id="fontSizeValue">18 px</span></div>
+        <input class="font-range" id="fontSizeRange" type="range" min="15" max="24" step="1" value="18">
+      </div>
+      <div class="settings-group">
+        <div class="settings-label">HEADING SIZES</div>
+        <div class="heading-size-rows">
+          <label>H1 <input id="heading1Size" type="range" min="28" max="60" step="1" value="42"><span id="heading1Value">42 px</span></label>
+          <label>H2 <input id="heading2Size" type="range" min="18" max="40" step="1" value="26"><span id="heading2Value">26 px</span></label>
+          <label>H3 <input id="heading3Size" type="range" min="14" max="30" step="1" value="20"><span id="heading3Value">20 px</span></label>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="modal-btn primary" id="settingsClose" type="button">Done</button>
@@ -298,7 +306,7 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="vendor/mdedit.js?v=10"></script>
+  <script src="vendor/mdedit.js?v=11"></script>
   <script src="app.js?v=25"></script>
 </body>
 </html>
