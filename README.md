@@ -26,7 +26,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Mermaid and Graphviz** — ````mermaid` and ````dot` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer.
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
 - **Outline** — heading navigation generated from the document.
-- **Autosave** — edits are written back to plain `.md` files after a short debounce; `Ctrl/Cmd+S` saves immediately.
+- **Autosave and local history** — edits are written back to plain `.md` files after a short debounce; `Ctrl/Cmd+S` saves immediately. Every note keeps its last 10 pre-save snapshots under the hidden vault `.mdstudio/backups/` folder, available from the note right-click menu → **Version history…**.
 - **Readable by design** — bundled Newsreader editorial type, Source Sans 3 UI labels, JetBrains Mono source, and Microsoft YaHei for Chinese text, with teal and amber accents.
 
 ![Source and rendered split view](docs/screenshots/split.png)
@@ -47,7 +47,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.2.7](https://github.com/so2bin/mdstudio/releases/tag/v0.2.7). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.3.0](https://github.com/so2bin/mdstudio/releases/tag/v0.3.0). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 ## Status
 

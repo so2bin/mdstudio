@@ -1401,6 +1401,15 @@
     state.mdeditPrefix = "";
   };
 
+  const animateView = () => {
+    if (!els.paper) return;
+    els.paper.classList.remove("view-enter");
+    void els.paper.offsetWidth;
+    els.paper.classList.add("view-enter");
+    clearTimeout(animateView.timer);
+    animateView.timer = setTimeout(() => els.paper.classList.remove("view-enter"), 240);
+  };
+
   const setMode = async (mode, preserveScroll = false) => {
     if (!["source", "rendered", "split", "mdedit"].includes(mode)) return;
     if (state.mode === "mdedit" && mode !== "mdedit") {
@@ -1446,6 +1455,7 @@
     updateStatus();
     renderDocMeta();
     requestAnimationFrame(positionChrome);
+    if (mode !== "source") animateView();
   };
 
   const loadBacklinks = async (path, token) => {
@@ -1820,6 +1830,76 @@
     cancel.addEventListener("click", finish);
     modal.addEventListener("pointerdown", onBackdrop);
     modal.addEventListener("keydown", onKey);
+  };
+
+  const openHistoryModal = async (path) => {
+    const modal = $("#historyModal");
+    const list = $("#historyList");
+    const closeBtn = $("#historyClose");
+    if (!modal || !list) return;
+    const previousFocus = document.activeElement;
+    const finish = () => {
+      modal.hidden = true;
+      modal.removeEventListener("pointerdown", onBackdrop);
+      modal.removeEventListener("keydown", onKey);
+      closeBtn.removeEventListener("click", finish);
+      if (previousFocus && previousFocus.focus) previousFocus.focus();
+    };
+    const onBackdrop = (event) => { if (event.target === modal) finish(); };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); finish(); }
+    };
+    closeBtn.addEventListener("click", finish);
+    modal.addEventListener("pointerdown", onBackdrop);
+    modal.addEventListener("keydown", onKey);
+    modal.hidden = false;
+    list.innerHTML = `<div class="history-empty">Loading versions…</div>`;
+    closeBtn.focus();
+    let backups = [];
+    try {
+      backups = await invoke("list_backups", { path });
+    } catch (err) {
+      list.innerHTML = `<div class="history-empty">Could not load versions: ${escapeHtml(String(err))}</div>`;
+      return;
+    }
+    if (!backups.length) {
+      list.innerHTML = `<div class="history-empty">No saved versions yet. The next save will create a backup.</div>`;
+      return;
+    }
+    list.innerHTML = backups.map((backup) => {
+      const saved = new Date(Number(backup.modified) * 1000);
+      const date = saved.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const time = saved.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const size = backup.size > 1024 ? `${(backup.size / 1024).toFixed(1)} KB` : `${backup.size} B`;
+      return `<div class="history-item">
+        <span class="history-when"><strong>${escapeHtml(date)} · ${escapeHtml(time)}</strong><small>snapshot</small></span>
+        <span class="history-size">${size}</span>
+        <button class="history-restore" type="button" data-backup-id="${escapeHtml(backup.id)}">Restore</button>
+      </div>`;
+    }).join("");
+    $$(".history-restore", list).forEach((button) => {
+      button.addEventListener("click", async () => {
+        const ok = await confirmAction({
+          kicker: "RESTORE VERSION",
+          title: "Restore this saved version?",
+          copy: "The current note will be backed up first, then replaced with this version.",
+          button: "Restore",
+        });
+        if (!ok) return;
+        try {
+          if (state.current && state.current.path === path && !(await ensureSaved())) return;
+          await invoke("restore_backup", { path, id: button.dataset.backupId });
+          state.current = null;
+          state.dirty = false;
+          await refreshVault();
+          finish();
+          await openNote(path);
+          toast("Version restored");
+        } catch (err) {
+          toast(`Could not restore version: ${err}`);
+        }
+      });
+    });
   };
 
   const closePopovers = () => {
@@ -2514,6 +2594,7 @@
       if (!path) return;
       if (item.dataset.action === "open") await openNote(path);
       if (item.dataset.action === "move") openMoveModal(path);
+      if (item.dataset.action === "history") openHistoryModal(path);
       if (item.dataset.action === "delete") await deleteNote(path);
     });
     els.contextMenu.addEventListener("keydown", (event) => {
@@ -2576,6 +2657,11 @@
       }
       if (state.outlineOpen) {
         closeOutline();
+        return;
+      }
+      const historyModal = $("#historyModal");
+      if (historyModal && !historyModal.hidden) {
+        $("#historyClose").click();
         return;
       }
       const confirmModal = $("#confirmModal");

@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 
 struct AppState {
@@ -28,6 +28,13 @@ struct VaultInfo {
     name: String,
     notes: Vec<NoteMeta>,
     folders: Vec<String>,
+}
+
+#[derive(Serialize, Clone)]
+struct BackupMeta {
+    id: String,
+    modified: u64,
+    size: u64,
 }
 
 #[derive(Serialize)]
@@ -642,11 +649,101 @@ fn read_note(state: State<'_, AppState>, path: String) -> Result<String, String>
     fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
+fn backup_dir(vault: &Path, target: &Path) -> Result<PathBuf, String> {
+    let rel = target.strip_prefix(vault).map_err(|_| "Path escapes the vault")?;
+    let parent = rel.parent().unwrap_or(Path::new(""));
+    let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("note");
+    Ok(vault.join(".mdstudio").join("backups").join(parent).join(stem))
+}
+
+fn prune_backups(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with("backup-") && n.ends_with(".md"))
+                .unwrap_or(false)
+        })
+        .collect();
+    files.sort();
+    while files.len() > 10 {
+        let oldest = files.remove(0);
+        let _ = fs::remove_file(oldest);
+    }
+}
+
+fn backup_current(vault: &Path, target: &Path) -> Result<(), String> {
+    if !target.is_file() {
+        return Ok(());
+    }
+    let bytes = fs::read(target).map_err(|e| e.to_string())?;
+    let dir = backup_dir(vault, target)?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis();
+    let mut path = dir.join(format!("backup-{millis}.md"));
+    let mut suffix = 2;
+    while path.exists() {
+        path = dir.join(format!("backup-{millis}-{suffix}.md"));
+        suffix += 1;
+    }
+    fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    prune_backups(&dir);
+    Ok(())
+}
+
 #[tauri::command]
 fn save_note(state: State<'_, AppState>, path: String, content: String) -> Result<NoteMeta, String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
     let target = safe_target(&vault, &path)?;
+    let _ = backup_current(&vault, &target);
+    fs::write(&target, content.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(note_meta(&vault, &target, &content))
+}
+
+#[tauri::command]
+fn list_backups(state: State<'_, AppState>, path: String) -> Result<Vec<BackupMeta>, String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_path(&vault, &path)?;
+    let dir = backup_dir(&vault, &target)?;
+    let Ok(entries) = fs::read_dir(&dir) else { return Ok(Vec::new()); };
+    let mut backups: Vec<BackupMeta> = entries
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .filter_map(|e| {
+            let file_name = e.file_name().to_string_lossy().to_string();
+            if !file_name.starts_with("backup-") || !file_name.ends_with(".md") {
+                return None;
+            }
+            let meta = e.metadata().ok()?;
+            let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+            Some(BackupMeta { id: file_name, modified, size: meta.len() })
+        })
+        .collect();
+    backups.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| b.id.cmp(&a.id)));
+    backups.truncate(10);
+    Ok(backups)
+}
+
+#[tauri::command]
+fn restore_backup(state: State<'_, AppState>, path: String, id: String) -> Result<NoteMeta, String> {
+    if id.contains('/') || id.contains('\\') || !id.starts_with("backup-") || !id.ends_with(".md") {
+        return Err("Invalid backup id".into());
+    }
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_path(&vault, &path)?;
+    let source = backup_dir(&vault, &target)?.join(&id);
+    let content = fs::read_to_string(&source).map_err(|e| e.to_string())?;
+    let _ = backup_current(&vault, &target);
     fs::write(&target, content.as_bytes()).map_err(|e| e.to_string())?;
     Ok(note_meta(&vault, &target, &content))
 }
@@ -837,7 +934,9 @@ fn main() {
             create_note,
             backlinks,
             read_asset,
-            save_asset
+            save_asset,
+            list_backups,
+            restore_backup
         ])
         .run(tauri::generate_context!())
         .expect("error while running MD Studio");

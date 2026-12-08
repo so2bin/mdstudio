@@ -199,6 +199,7 @@
   <div class="context-menu" id="contextMenu" role="menu" aria-label="Note actions" hidden>
     <button class="context-item" data-action="open" type="button" role="menuitem"><span data-lucide="file-text"></span><span>Open</span></button>
     <button class="context-item" data-action="move" type="button" role="menuitem"><span data-lucide="folder"></span><span>Move to folder…</span></button>
+    <button class="context-item" data-action="history" type="button" role="menuitem"><span data-lucide="history"></span><span>Version history…</span></button>
     <div class="menu-rule"></div>
     <button class="context-item danger" data-action="delete" type="button" role="menuitem"><span data-lucide="trash-2"></span><span>Delete note</span></button>
   </div>
@@ -210,6 +211,18 @@
     <div class="menu-rule"></div>
     <button class="context-item" data-folder-action="rename" type="button" role="menuitem"><span data-lucide="pencil"></span><span>Rename folder</span></button>
     <button class="context-item danger" data-folder-action="delete" type="button" role="menuitem"><span data-lucide="trash-2"></span><span>Delete folder</span></button>
+  </div>
+
+  <div class="modal-backdrop" id="historyModal" hidden>
+    <div class="modal history-modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="modal-kicker">VERSION HISTORY</div>
+      <h2 id="historyTitle">Recent saves</h2>
+      <p class="modal-copy">The last 10 saves of this note are kept locally.</p>
+      <div class="history-list" id="historyList"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" id="historyClose" type="button">Close</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-backdrop" id="settingsModal" hidden>
