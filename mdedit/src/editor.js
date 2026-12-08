@@ -1,4 +1,4 @@
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { history, undo, redo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -118,21 +118,41 @@ let editorOptions = {};
 let slashController = null;
 let sourcePeekController = null;
 
+const headingFallback = new Plugin({
+  appendTransaction(transactions, _oldState, newState) {
+    if (!transactions.some((tr) => tr.docChanged)) return null;
+    const matches = [];
+    newState.doc.descendants((node, pos) => {
+      if (node.type.name !== "paragraph" || !node.isTextblock) return;
+      const match = /^(#{1,6})[\s\u3000]+/.exec(node.textContent);
+      if (!match || node.content.size <= match[0].length) return;
+      matches.push({ pos, node, prefix: match[0].length, level: match[1].length });
+    });
+    if (!matches.length) return null;
+    const tr = newState.tr;
+    for (const item of matches.reverse()) {
+      const content = item.node.content.cut(item.prefix);
+      const heading = schema.nodes.heading.create({ level: item.level }, content);
+      tr.replaceWith(item.pos, item.pos + item.node.nodeSize, heading);
+    }
+    return tr;
+  },
+});
+
 const createState = (doc) =>
   EditorState.create({
     doc,
     plugins: [
       history(),
       tableEditing(),
+      headingFallback,
       inputRules({
         rules: [
           wrappingInputRule(/^\s*([-+*])\s$/, schema.nodes.bullet_list),
           wrappingInputRule(/^(\d+)\.\s$/, schema.nodes.ordered_list, (match) => ({ order: Number(match[1]) || 1 })),
           wrappingInputRule(/^>\s$/, schema.nodes.blockquote),
-          textblockTypeInputRule(/^#\s$/, schema.nodes.heading, () => ({ level: 1 })),
-          textblockTypeInputRule(/^##\s$/, schema.nodes.heading, () => ({ level: 2 })),
-          textblockTypeInputRule(/^###\s$/, schema.nodes.heading, () => ({ level: 3 })),
-          textblockTypeInputRule(/^```\s$/, schema.nodes.code_block, () => ({ params: "" })),
+          textblockTypeInputRule(/^(#{1,6})[\s\u3000]$/, schema.nodes.heading, (match) => ({ level: match[1].length })),
+          textblockTypeInputRule(/^```[\s\u3000]$/, schema.nodes.code_block, () => ({ params: "" })),
         ],
       }),
       keymap({
@@ -350,6 +370,14 @@ const codeBlockView = (node, view, getPos) => {
     const svg = preview.querySelector("svg");
     if (svg && editorOptions.openDiagram) editorOptions.openDiagram(svg, `${language() || "diagram"} diagram`);
   });
+  preview.addEventListener("dblclick", (event) => {
+    if (!isDiagram()) return;
+    const svg = preview.querySelector("svg");
+    if (!svg || !editorOptions.openDiagram) return;
+    event.preventDefault();
+    event.stopPropagation();
+    editorOptions.openDiagram(svg, `${language() || "diagram"} diagram`);
+  });
 
   renderPreview();
   return {
@@ -396,7 +424,7 @@ const createSourcePeek = (editorView) => {
     </div>
     <textarea class="mdedit-source-input" spellcheck="false" aria-label="Markdown source"></textarea>
     <div class="mdedit-source-foot">
-      <span>Double-click a block or table cell</span>
+      <span>Double-click text or a table cell</span>
       <button type="button" class="mdedit-source-apply">Apply</button>
     </div>`;
   document.body.appendChild(panel);
@@ -408,7 +436,13 @@ const createSourcePeek = (editorView) => {
     panel.hidden = true;
     target = null;
   };
-  const openAt = (pos) => {
+  const fitInput = () => {
+    input.style.height = "auto";
+    const max = Math.min(360, Math.max(180, window.innerHeight * 0.42));
+    input.style.height = `${Math.min(max, Math.max(140, input.scrollHeight + 2))}px`;
+  };
+  input.addEventListener("input", fitInput);
+  const openAt = (pos, clientX, clientY) => {
     const doc = editorView.state.doc;
     let depth = doc.resolve(Math.max(0, Math.min(doc.content.size, pos))).depth;
     let $pos = doc.resolve(Math.max(0, Math.min(doc.content.size, pos)));
@@ -422,10 +456,25 @@ const createSourcePeek = (editorView) => {
       : serializer.serialize(schema.nodes.doc.create(null, [node])).trimEnd();
     target = { node, start, isCell };
     input.value = source;
+    panel.style.visibility = "hidden";
     panel.hidden = false;
     requestAnimationFrame(() => {
+      fitInput();
+      const rect = panel.getBoundingClientRect();
+      const margin = 12;
+      let left = Number.isFinite(clientX) ? clientX + 16 : window.innerWidth - rect.width - 24;
+      let top = Number.isFinite(clientY) ? clientY + 18 : window.innerHeight - rect.height - 24;
+      if (left + rect.width > window.innerWidth - margin) {
+        left = (Number.isFinite(clientX) ? clientX : window.innerWidth - 32) - rect.width - 16;
+      }
+      if (top + rect.height > window.innerHeight - margin) {
+        top = (Number.isFinite(clientY) ? clientY : window.innerHeight - 32) - rect.height - 18;
+      }
+      panel.style.left = `${Math.round(Math.max(margin, left))}px`;
+      panel.style.top = `${Math.round(Math.max(margin, top))}px`;
+      panel.style.visibility = "";
       input.focus();
-      input.select();
+      input.setSelectionRange(0, 0);
     });
     return true;
   };
@@ -742,7 +791,7 @@ export const mount = (el, markdown, options = {}) => {
         }
         const coords = editor.posAtCoords({ left: event.clientX, top: event.clientY });
         if (!coords) return false;
-        if (sourcePeek && sourcePeek.openAt(coords.pos)) {
+        if (sourcePeek && sourcePeek.openAt(coords.pos, event.clientX, event.clientY)) {
           event.preventDefault();
           return true;
         }
@@ -778,6 +827,13 @@ export const setMarkdown = (markdown) => {
 
 export const focus = () => {
   if (view) view.focus();
+};
+
+export const insertText = (text) => {
+  if (!view) return;
+  const { from, to } = view.state.selection;
+  view.dispatch(view.state.tr.insertText(text, from, to).scrollIntoView());
+  view.focus();
 };
 
 export const destroy = () => {

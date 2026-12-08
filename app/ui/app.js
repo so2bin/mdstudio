@@ -15,6 +15,10 @@
     vaultMenu: $("#vaultMenu"),
     vaultMenuList: $("#vaultMenuList"),
     openVaultBtn: $("#openVaultBtn"),
+    openVaultFolderBtn: $("#openVaultFolderBtn"),
+    emojiBtn: $("#emojiBtn"),
+    emojiMenu: $("#emojiMenu"),
+    emojiGrid: $("#emojiGrid"),
     search: $("#searchInput"),
     folderTree: $("#folderTree"),
     recentList: $("#recentList"),
@@ -701,11 +705,15 @@
     </button>`;
   };
 
-  const reorderNote = (sourcePath, targetPath, after = false) => {
+  const reorderNote = async (sourcePath, targetPath, after = false) => {
     if (!sourcePath || !targetPath || sourcePath === targetPath) return;
     const source = noteByPath(sourcePath);
     const target = noteByPath(targetPath);
-    if (!source || !target || source.folder !== target.folder) return;
+    if (!source || !target) return;
+    if (source.folder !== target.folder) {
+      await moveNote(sourcePath, target.folder);
+      return;
+    }
     const rows = $$(`.note-row[data-folder="${CSS.escape(source.folder || "")}"]`, els.folderTree);
     const paths = rows.map((row) => row.dataset.path).filter((path) => path !== sourcePath);
     const targetIndex = paths.indexOf(targetPath);
@@ -747,7 +755,7 @@
         btn.classList.toggle("drop-after", after);
       });
       btn.addEventListener("dragleave", () => btn.classList.remove("drop-before", "drop-after"));
-      btn.addEventListener("drop", (event) => {
+      btn.addEventListener("drop", async (event) => {
         const source = event.dataTransfer && event.dataTransfer.getData("text/mdstudio-note");
         if (!source) return;
         event.preventDefault();
@@ -755,7 +763,7 @@
         const rect = btn.getBoundingClientRect();
         const after = event.clientY > rect.top + rect.height / 2;
         btn.classList.remove("drop-before", "drop-after");
-        reorderNote(source, btn.dataset.path, after);
+        await reorderNote(source, btn.dataset.path, after);
       });
       btn.addEventListener("dragend", () => {
         btn.classList.remove("dragging", "drop-before", "drop-after");
@@ -1431,6 +1439,8 @@
       }
     }
     state.mode = mode;
+    if (els.emojiBtn) els.emojiBtn.hidden = mode === "rendered";
+    if (mode === "rendered" && els.emojiMenu) els.emojiMenu.hidden = true;
     app.dataset.mode = mode;
     $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     if (mode === "source") {
@@ -1653,10 +1663,12 @@
     modal.addEventListener("keydown", onModalKey);
   });
 
-  const openNewNoteModal = () => openInputModal({
+  const openNewNoteModal = (folder = "") => openInputModal({
     kicker: "NEW NOTE",
     title: "Start a new page",
-    copy: "A plain Markdown file will be created in the current folder.",
+    copy: folder
+      ? `A plain Markdown file will be created in ${folder}/.`
+      : "A plain Markdown file will be created in the vault root.",
     label: "Title",
     value: "Untitled note",
     button: "Create note",
@@ -1773,6 +1785,63 @@
       await invoke("open_external", { url });
     } catch (err) {
       toast(`Could not open link: ${err}`);
+    }
+  };
+
+  const openVaultFolder = async () => {
+    try {
+      await invoke("open_vault_folder");
+    } catch (err) {
+      toast(`Could not open vault folder: ${err}`);
+    }
+  };
+
+  const revealNote = async (path) => {
+    try {
+      await invoke("reveal_note", { path });
+    } catch (err) {
+      toast(`Could not reveal note: ${err}`);
+    }
+  };
+
+  const EMOJI_CHOICES = [
+    "✅", "❌", "⚠️", "⭐", "🔥", "💡", "📌", "🚀",
+    "📝", "🔍", "📊", "🎯", "🧩", "🛠️", "📚", "🏷️",
+    "🔒", "🌐", "💬", "👉", "🔗", "📎", "🧠", "✨",
+    "❓", "❗", "👍", "👎", "🚧", "🧪", "📦", "🧭",
+  ];
+
+  const insertEmoji = (emoji) => {
+    if (state.mode === "mdedit" && window.MDEdit && window.MDEdit.insertText) {
+      window.MDEdit.insertText(emoji);
+    } else if (state.mode === "source" || state.mode === "split") {
+      if (!state.editor) return;
+      state.editor.replaceSelection(emoji);
+      state.editor.focus();
+    } else {
+      return;
+    }
+    els.emojiMenu.hidden = true;
+    els.emojiBtn.setAttribute("aria-expanded", "false");
+  };
+
+  const loadAppInfo = async () => {
+    try {
+      const info = await invoke("app_info");
+      const build = info.build_unix
+        ? new Date(Number(info.build_unix) * 1000).toLocaleString(undefined, {
+            year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+          })
+        : "—";
+      if ($("#appVersion")) $("#appVersion").textContent = info.version;
+      if ($("#appBuild")) $("#appBuild").textContent = build;
+      if ($("#appReleased")) $("#appReleased").textContent = info.release_date || "—";
+      if ($("#appRepo")) {
+        $("#appRepo").href = info.repository;
+        $("#appRepo").textContent = info.repository.replace(/^https?:\/\//, "");
+      }
+    } catch {
+      // Settings still works if the native info command is unavailable in a browser mock.
     }
   };
 
@@ -1914,16 +1983,20 @@
   const closePopovers = () => {
     const focusedVault = els.vaultMenu.contains(document.activeElement);
     const focusedTheme = els.themeMenu.contains(document.activeElement);
+    const focusedEmoji = els.emojiMenu.contains(document.activeElement);
     const focusedContext = els.contextMenu.contains(document.activeElement);
     const focusedFolder = els.folderContextMenu.contains(document.activeElement);
     els.vaultMenu.hidden = true;
     els.themeMenu.hidden = true;
+    els.emojiMenu.hidden = true;
     els.contextMenu.hidden = true;
     els.folderContextMenu.hidden = true;
     els.vaultBtn.setAttribute("aria-expanded", "false");
     els.themeBtn.setAttribute("aria-expanded", "false");
+    els.emojiBtn.setAttribute("aria-expanded", "false");
     if (focusedVault) els.vaultBtn.focus();
     if (focusedTheme) els.themeBtn.focus();
+    if (focusedEmoji) els.emojiBtn.focus();
     if (focusedContext && state.contextPath) {
       const row = $(`.note-row[data-path="${CSS.escape(state.contextPath)}"]`);
       if (row) row.focus();
@@ -2196,6 +2269,7 @@
       els.settingsVaultPath.title = state.vault ? state.vault.path : "";
     }
     applyReadingPrefs();
+    loadAppInfo();
     modal.hidden = false;
     const previousFocus = document.activeElement;
     const closeBtn = $("#settingsClose");
@@ -2313,12 +2387,12 @@
   };
 
   const createNoteFlow = async (folderOverride = null) => {
-    const title = await openNewNoteModal();
+    const folder = folderOverride !== null
+      ? folderOverride
+      : (state.selectedFolder || (state.current && state.current.folder) || "");
+    const title = await openNewNoteModal(folder);
     if (!title || !title.trim()) return;
     try {
-      const folder = folderOverride !== null
-        ? folderOverride
-        : (state.selectedFolder || (state.current && state.current.folder) || (state.folders[0] || ""));
       const note = await invoke("create_note", { folder, title: title.trim() });
       await refreshVault();
       state.openFolders.add(folder);
@@ -2533,6 +2607,17 @@
       applySidebarState();
     });
     els.settingsBtn.addEventListener("click", openSettings);
+    $("#settingsOpenVault").addEventListener("click", openVaultFolder);
+    els.vaultPath.addEventListener("click", openVaultFolder);
+    els.vaultPath.title = "Open vault folder in Explorer";
+    $("#openVaultFolderBtn").addEventListener("click", () => {
+      closePopovers();
+      openVaultFolder();
+    });
+    $("#appRepo").addEventListener("click", (event) => {
+      event.preventDefault();
+      openExternalUrl($("#appRepo").href);
+    });
     $("#settingsChangeVault").addEventListener("click", () => {
       $("#settingsClose").click();
       openVaultPicker();
@@ -2582,7 +2667,23 @@
     $$("#themeMenu .theme-option").forEach((btn) => {
       btn.addEventListener("click", () => applyTheme(btn.dataset.theme));
     });
-    [els.vaultMenu, els.themeMenu].forEach((menu) => {
+    els.emojiGrid.innerHTML = EMOJI_CHOICES.map((emoji) => (
+      `<button class="emoji-choice" type="button" role="menuitem" data-emoji="${emoji}">${emoji}</button>`
+    )).join("");
+    $$(".emoji-choice", els.emojiGrid).forEach((btn) => {
+      btn.addEventListener("click", () => insertEmoji(btn.dataset.emoji));
+    });
+    els.emojiBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = els.emojiMenu.hidden;
+      closePopovers();
+      if (willOpen) {
+        els.emojiMenu.hidden = false;
+        els.emojiBtn.setAttribute("aria-expanded", "true");
+        requestAnimationFrame(() => els.emojiGrid.querySelector(".emoji-choice")?.focus());
+      }
+    });
+    [els.vaultMenu, els.themeMenu, els.emojiMenu].forEach((menu) => {
       menu.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -2612,6 +2713,7 @@
       if (item.dataset.action === "open") await openNote(path);
       if (item.dataset.action === "move") openMoveModal(path);
       if (item.dataset.action === "history") openHistoryModal(path);
+      if (item.dataset.action === "reveal") await revealNote(path);
       if (item.dataset.action === "delete") await deleteNote(path);
     });
     els.contextMenu.addEventListener("keydown", (event) => {

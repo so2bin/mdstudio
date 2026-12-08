@@ -37,8 +37,12 @@
         <div class="popover-label">VAULTS</div>
         <div id="vaultMenuList"></div>
         <div class="menu-rule"></div>
-        <button class="menu-item" id="openVaultBtn" type="button" role="menuitem">
+        <button class="menu-item" id="openVaultFolderBtn" type="button" role="menuitem">
           <span data-lucide="folder-open"></span>
+          <span>Open vault folder in Explorer</span>
+        </button>
+        <button class="menu-item" id="openVaultBtn" type="button" role="menuitem">
+          <span data-lucide="folder-plus"></span>
           <span>Open another folder…</span>
         </button>
       </div>
@@ -92,6 +96,13 @@
             <button data-mode="rendered" class="active" title="Rendered view">Rendered</button>
             <button data-mode="mdedit" class="mdedit-btn" title="Edit in rendered view">Mdedit</button>
             <button data-mode="split" class="split-btn" title="Source and preview">Split</button>
+          </div>
+          <div class="emoji-wrap">
+            <button class="icon-btn" id="emojiBtn" type="button" title="Insert emoji" aria-label="Insert emoji" aria-haspopup="menu" aria-expanded="false" hidden><span data-lucide="smile"></span></button>
+            <div class="emoji-menu popover" id="emojiMenu" role="menu" aria-label="Emoji" hidden>
+              <div class="popover-label">INSERT EMOJI</div>
+              <div class="emoji-grid" id="emojiGrid"></div>
+            </div>
           </div>
           <div class="theme-wrap">
             <button class="icon-btn" id="themeBtn" title="Theme" aria-label="Choose theme" aria-haspopup="menu" aria-expanded="false"><span data-lucide="sun-moon"></span></button>
@@ -200,6 +211,7 @@
     <button class="context-item" data-action="open" type="button" role="menuitem"><span data-lucide="file-text"></span><span>Open</span></button>
     <button class="context-item" data-action="move" type="button" role="menuitem"><span data-lucide="folder"></span><span>Move to folder…</span></button>
     <button class="context-item" data-action="history" type="button" role="menuitem"><span data-lucide="history"></span><span>Version history…</span></button>
+    <button class="context-item" data-action="reveal" type="button" role="menuitem"><span data-lucide="folder-search"></span><span>Reveal in Explorer</span></button>
     <div class="menu-rule"></div>
     <button class="context-item danger" data-action="delete" type="button" role="menuitem"><span data-lucide="trash-2"></span><span>Delete note</span></button>
   </div>
@@ -232,7 +244,10 @@
       <div class="settings-group">
         <div class="settings-label">LOCAL STORAGE</div>
         <div class="settings-path" id="settingsVaultPath">—</div>
-        <button class="modal-btn" id="settingsChangeVault" type="button">Change folder…</button>
+        <div class="settings-button-row">
+          <button class="modal-btn" id="settingsOpenVault" type="button">Open folder</button>
+          <button class="modal-btn" id="settingsChangeVault" type="button">Change folder…</button>
+        </div>
       </div>
       <div class="settings-group">
         <div class="settings-label">READING FONT</div>
@@ -253,6 +268,13 @@
           <label>H2 <input id="heading2Size" type="range" min="18" max="40" step="1" value="26"><span id="heading2Value">26 px</span></label>
           <label>H3 <input id="heading3Size" type="range" min="14" max="30" step="1" value="20"><span id="heading3Value">20 px</span></label>
         </div>
+      </div>
+      <div class="settings-group app-info">
+        <div class="settings-label">APPLICATION</div>
+        <div class="app-info-row"><span>Version</span><strong id="appVersion">—</strong></div>
+        <div class="app-info-row"><span>Build time</span><strong id="appBuild">—</strong></div>
+        <div class="app-info-row"><span>Released</span><strong id="appReleased">—</strong></div>
+        <a class="app-repo" id="appRepo" href="https://github.com/so2bin/mdstudio">github.com/so2bin/mdstudio</a>
       </div>
       <div class="modal-actions">
         <button class="modal-btn primary" id="settingsClose" type="button">Done</button>
@@ -319,7 +341,7 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="vendor/mdedit.js?v=20"></script>
+  <script src="vendor/mdedit.js?v=21"></script>
   <script src="app.js?v=25"></script>
 </body>
 </html>

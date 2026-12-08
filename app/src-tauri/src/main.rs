@@ -30,6 +30,14 @@ struct VaultInfo {
     folders: Vec<String>,
 }
 
+#[derive(Serialize)]
+struct AppInfo {
+    version: String,
+    build_unix: u64,
+    release_date: String,
+    repository: String,
+}
+
 #[derive(Serialize, Clone)]
 struct BackupMeta {
     id: String,
@@ -699,6 +707,49 @@ fn backup_current(vault: &Path, target: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn app_info() -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        build_unix: option_env!("MDSTUDIO_BUILD_UNIX")
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0),
+        release_date: "2026-12-08".to_string(),
+        repository: "https://github.com/so2bin/mdstudio".to_string(),
+    }
+}
+
+#[tauri::command]
+fn open_vault_folder(state: State<'_, AppState>) -> Result<(), String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("explorer.exe").arg(&vault).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&vault).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&vault).spawn();
+    result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reveal_note(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let guard = state.vault.lock().map_err(|_| "State lock failed")?;
+    let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
+    let target = safe_path(&vault, &path)?;
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("explorer.exe")
+        .arg(format!("/select,{}", target.to_string_lossy()))
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg("-R").arg(&target).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open")
+        .arg(target.parent().unwrap_or(&target))
+        .spawn();
+    result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     let url = url.trim();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
@@ -958,7 +1009,10 @@ fn main() {
             save_asset,
             list_backups,
             restore_backup,
-            open_external
+            open_external,
+            app_info,
+            open_vault_folder,
+            reveal_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running MD Studio");
