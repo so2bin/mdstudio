@@ -4,6 +4,8 @@ Status: **proposal / design only**
 Date: 2026-12-08  
 Scope: share a local Markdown note (vault note or an arbitrary `.md` file on the computer) so it can be opened on a phone or another browser.
 
+> **Direction update:** the chosen product direction is now **file-level cloud sharing**. See [`SHARING-CLOUD.md`](SHARING-CLOUD.md) for the focused architecture. This document remains the comparison of portable HTML, LAN/QR, and cloud modes.
+
 ---
 
 ## 1. Goals

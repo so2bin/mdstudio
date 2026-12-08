@@ -61,7 +61,7 @@ Implemented: local folder vault, source/rendered/split editor, independent scrol
 
 Not enabled in this build: S3 / OSS remote sync, encrypted revision manifests, mobile clients, and collaborative editing. The UI currently reports **Local vault** rather than pretending a remote sync is active. The planned storage and sync design is documented in [`docs/DESIGN.md`](docs/DESIGN.md).
 
-**Sharing is design-only in this build.** The proposed portable HTML, Wi-Fi/QR, and optional cloud-link paths are documented in [`docs/SHARING.md`](docs/SHARING.md).
+**Sharing is design-only in this build.** The chosen file-level cloud sharing design is in [`docs/SHARING-CLOUD.md`](docs/SHARING-CLOUD.md); the broader portable HTML / Wi-Fi-QR / cloud comparison is in [`docs/SHARING.md`](docs/SHARING.md).
 
 ## Run from source
 
