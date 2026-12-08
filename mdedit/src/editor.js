@@ -118,22 +118,43 @@ let editorOptions = {};
 let slashController = null;
 let sourcePeekController = null;
 
-const headingFallback = new Plugin({
+const markdownBlockFallback = new Plugin({
   appendTransaction(transactions, _oldState, newState) {
     if (!transactions.some((tr) => tr.docChanged)) return null;
     const matches = [];
-    newState.doc.descendants((node, pos) => {
+    newState.doc.descendants((node, pos, parent) => {
       if (node.type.name !== "paragraph" || !node.isTextblock) return;
-      const match = /^(#{1,6})[\s\u3000]+/.exec(node.textContent);
+      if (parent && parent.type.name === "list_item") return;
+      const rule = [
+        { re: /^(#{1,6})[\s\u3000]+/, kind: "heading" },
+        { re: /^([-+*])[\s\u3000]+/, kind: "bullet" },
+        { re: /^(\d+)\.[\s\u3000]+/, kind: "ordered" },
+        { re: /^>[\s\u3000]+/, kind: "quote" },
+      ].find((item) => item.re.test(node.textContent));
+      if (!rule) return;
+      const match = rule.re.exec(node.textContent);
       if (!match || node.content.size <= match[0].length) return;
-      matches.push({ pos, node, prefix: match[0].length, level: match[1].length });
+      matches.push({ pos, node, prefix: match[0].length, kind: rule.kind, match });
     });
     if (!matches.length) return null;
     const tr = newState.tr;
     for (const item of matches.reverse()) {
       const content = item.node.content.cut(item.prefix);
-      const heading = schema.nodes.heading.create({ level: item.level }, content);
-      tr.replaceWith(item.pos, item.pos + item.node.nodeSize, heading);
+      const paragraph = schema.nodes.paragraph.create(null, content);
+      let replacement;
+      if (item.kind === "heading") {
+        replacement = schema.nodes.heading.create({ level: item.match[1].length }, content);
+      } else if (item.kind === "bullet") {
+        replacement = schema.nodes.bullet_list.create(null, schema.nodes.list_item.create(null, paragraph));
+      } else if (item.kind === "ordered") {
+        replacement = schema.nodes.ordered_list.create(
+          { order: Number(item.match[1]) || 1 },
+          schema.nodes.list_item.create(null, paragraph),
+        );
+      } else {
+        replacement = schema.nodes.blockquote.create(null, paragraph);
+      }
+      tr.replaceWith(item.pos, item.pos + item.node.nodeSize, replacement);
     }
     return tr;
   },
@@ -145,7 +166,7 @@ const createState = (doc) =>
     plugins: [
       history(),
       tableEditing(),
-      headingFallback,
+      markdownBlockFallback,
       inputRules({
         rules: [
           wrappingInputRule(/^\s*([-+*])\s$/, schema.nodes.bullet_list),
