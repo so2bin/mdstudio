@@ -1112,7 +1112,7 @@
     });
     els.rendered.innerHTML = html;
     $$("a[href^='http']", els.rendered).forEach((a) => {
-      a.target = "_blank";
+      a.removeAttribute("target");
       a.rel = "noreferrer noopener";
     });
     $$("input[type='checkbox']", els.rendered).forEach((input) => { input.disabled = true; });
@@ -1374,6 +1374,7 @@
       renderDiagram: renderMdeditDiagram,
       openDiagram: (svg, title) => openDiagramViewer(svg, title),
       openImage,
+      openLink: openExternalUrl,
       onImageFile: async (file) => {
         try {
           const data = await fileToBase64(file);
@@ -1765,6 +1766,14 @@
       fitDiagram();
       $("#diagramClose").focus();
     });
+  };
+
+  const openExternalUrl = async (url) => {
+    try {
+      await invoke("open_external", { url });
+    } catch (err) {
+      toast(`Could not open link: ${err}`);
+    }
   };
 
   const openImage = (src, alt = "") => {
@@ -2405,6 +2414,14 @@
         if (!event.target.closest(".window-controls")) currentWindow.toggleMaximize();
       });
     }
+    els.rendered.addEventListener("click", (event) => {
+      const anchor = event.target.closest("a[href]");
+      if (!anchor) return;
+      const url = anchor.href;
+      if (!/^https?:\/\//i.test(url)) return;
+      event.preventDefault();
+      openExternalUrl(url);
+    });
     $("#diagramClose").addEventListener("click", closeDiagramViewer);
     $("#diagramZoomIn").addEventListener("click", () => setDiagramZoom(state.diagram.zoom * 1.25));
     $("#diagramZoomOut").addEventListener("click", () => setDiagramZoom(state.diagram.zoom / 1.25));

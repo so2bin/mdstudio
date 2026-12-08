@@ -722,7 +722,14 @@ export const mount = (el, markdown, options = {}) => {
     },
     handleDOMEvents: {
       click(_, event) {
-        if (event.target.closest("a")) event.preventDefault();
+        const anchor = event.target.closest("a");
+        if (anchor) {
+          event.preventDefault();
+          if (/^https?:\/\//i.test(anchor.href) && editorOptions.openLink) {
+            editorOptions.openLink(anchor.href);
+          }
+          return true;
+        }
         return false;
       },
       dblclick(editor, event) {

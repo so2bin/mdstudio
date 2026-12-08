@@ -699,6 +699,27 @@ fn backup_current(vault: &Path, target: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    let url = url.trim();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Only http(s) links can be opened".into());
+    }
+    if url.chars().any(|c| c == '\n' || c == '\r' || c == '\0') {
+        return Err("Invalid URL".into());
+    }
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("rundll32.exe")
+        .arg("url.dll,FileProtocolHandler")
+        .arg(url)
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(url).spawn();
+    result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn save_note(state: State<'_, AppState>, path: String, content: String) -> Result<NoteMeta, String> {
     let guard = state.vault.lock().map_err(|_| "State lock failed")?;
     let vault = guard.as_ref().ok_or("No vault open")?.canonicalize().map_err(|e| e.to_string())?;
@@ -936,7 +957,8 @@ fn main() {
             read_asset,
             save_asset,
             list_backups,
-            restore_backup
+            restore_backup,
+            open_external
         ])
         .run(tauri::generate_context!())
         .expect("error while running MD Studio");
