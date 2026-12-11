@@ -418,7 +418,13 @@
         });
       } else if (job.lang === "markmap") {
         const width = Math.max(300, Math.min(760, (job.canvas.clientWidth || 700) - 28));
-        await mountMarkmap(job.canvas, job.source, width);
+        const svg = await mountMarkmap(job.canvas, job.source, width);
+        const contentWidth = parseFloat(svg.style.width) || svg.getBoundingClientRect().width || width;
+        const cardWidth = Math.min(job.canvas.clientWidth || contentWidth + 30, contentWidth + 30);
+        job.figure.style.width = `${Math.ceil(cardWidth)}px`;
+        job.figure.style.maxWidth = "100%";
+        job.figure.style.marginLeft = "auto";
+        job.figure.style.marginRight = "auto";
       } else {
         const Viz = await ensureViz();
         const viz = new Viz();

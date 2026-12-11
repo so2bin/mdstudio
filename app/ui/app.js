@@ -1519,7 +1519,13 @@
         } else if (lang === "markmap") {
           const width = Math.max(320, Math.min(880, (canvas.clientWidth || 720) - 30));
           if (token !== state.renderToken) return;
-          await mountMarkmap(canvas, source, width);
+          const svg = await mountMarkmap(canvas, source, width);
+          const contentWidth = parseFloat(svg.style.width) || svg.getBoundingClientRect().width || width;
+          const cardWidth = Math.min(canvas.clientWidth || contentWidth + 34, contentWidth + 34);
+          figure.style.width = `${Math.ceil(cardWidth)}px`;
+          figure.style.maxWidth = "100%";
+          figure.style.marginLeft = "auto";
+          figure.style.marginRight = "auto";
         } else {
           const viz = new Viz();
           const svg = await viz.renderString(source, { engine: "dot" });
