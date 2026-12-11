@@ -397,6 +397,11 @@ const codeBlockView = (node, view, getPos) => {
   });
   preview.addEventListener("dblclick", (event) => {
     if (!isDiagram()) return;
+    if (language().toLowerCase() === "markmap") {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const svg = preview.querySelector("svg");
     if (!svg || !editorOptions.openDiagram) return;
     event.preventDefault();

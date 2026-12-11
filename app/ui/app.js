@@ -1474,6 +1474,14 @@
     const view = mm.Markmap.create(svg, { ...options, duration: 0, autoFit: false });
     await view.setData(root);
     await view.renderData();
+    // Markmap's d3 zoom binds a double-click-to-zoom handler. In the inline
+    // reader that conflicts with selecting/copying text, and the diagram
+    // already has an explicit Open control.
+    if (window.d3) window.d3.select(svg).on("dblclick.zoom", null);
+    svg.addEventListener("dblclick", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     const group = svg.querySelector("g");
     if (!group) throw new Error("The mind map produced no content");
     const svgRect = svg.getBoundingClientRect();

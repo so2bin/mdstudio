@@ -1,6 +1,6 @@
 [package]
 name = "mdstudio"
-version = "0.4.4"
+version = "0.4.5"
 description = "MD Studio — a local-first Markdown reading and writing workspace"
 authors = ["MD Studio"]
 edition = "2021"
