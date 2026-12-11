@@ -1,0 +1,17 @@
+{
+  "name": "mdstudio-share",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Upload-and-render share service for MD Studio: stores Markdown in Aliyun OSS and serves a browser reader.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test --test-isolation=none test/api.test.mjs test/markdown.test.mjs test/oss.test.mjs",
+    "test:inline": "node --test --test-isolation=none test/api.test.mjs test/markdown.test.mjs test/oss.test.mjs",
+    "oss:check": "node scripts/oss-check.mjs",
+    "share:create": "node scripts/create-share.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

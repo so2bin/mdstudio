@@ -1,634 +1,313 @@
-# MD Studio Cloud Sharing — File-Level Design
+# MD Studio Cloud Sharing — Markdown Source + Browser Reader
 
-Status: **chosen direction / design only**  
-Date: 2026-12-08  
-Related: [`SHARING.md`](SHARING.md) — broader sharing modes and alternatives
-
----
-
-## 1. Direction
-
-Adopt **file-level cloud sharing**:
-
-> One note = one independent share. Upload that note’s content to cloud object storage, get a short link, and open it in a mobile browser without MD Studio.
-
-This is **not** vault synchronization, folder sync, or a multi-file knowledge-base publisher. It is an explicit, per-file sharing action with its own lifecycle:
-
-- upload
-- link
-- expiry
-- revoke
-- optional download of the original `.md`
-
-Each share is immutable by default. Editing the local note later does not silently change the link; the user can share again or explicitly update the existing share.
+Status: **implemented (v1)**  
+Date: 2026-12-11  
+Supersedes: the 2026-12-08 “rendered HTML artifact” design  
+Related: [`SHARING.md`](SHARING.md) (mode comparison), [`../server/README.md`](../server/README.md) (deployment and API)
 
 ---
 
-## 2. The key decision: what exactly gets uploaded?
+## 1. Decision
 
-“Upload the Markdown file” can mean two different products:
-
-### Option A — upload the rendered artifact (recommended)
-
-The desktop app converts the Markdown to a self-contained, mobile-friendly HTML page, then uploads:
-
-- `index.html` — public, read-only share page
-- `source.md` — optional, private downloadable source copy
-- `manifest.json` — metadata, hash, expiry
-
-The phone opens `index.html` from CDN/object storage. No server-side Markdown renderer is needed.
-
-### Option B — upload raw `.md`, render on read
-
-The desktop app uploads:
-
-- `.md`
-- images/assets
-- metadata
-
-A share service renders the page on request (or on upload) using a server-side Markdown pipeline.
-
-### Comparison
-
-| | A. Rendered artifact | B. Raw Markdown + render service |
-|---|---|---|
-| Phone page quality | Full control, identical to app | Depends on server renderer |
-| Mermaid/DOT | Pre-rendered at export; no headless browser on server | Needs server-side browser/Graphviz |
-| Backend complexity | Low: storage + metadata | High: render workers, cache, fonts |
-| Immutable snapshot | Natural | Needs versioning |
-| Source `.md` availability | Can include private copy | Always available |
-| Server cost/security | Static object + CDN | Render farm + attack surface |
-| Recommended MVP | **Yes** | Later, if dynamic re-render is required |
-
-### Recommendation
-
-**Upload the rendered `index.html` as the public artifact, and optionally keep the original `.md` as a private object.**  
-This still satisfies “file-level upload”: the note is the unit of sharing, and the original file can be downloaded from the share page if enabled.
-
-If the product later needs server-side rendering, theme changes without re-upload, or a web editor, the stored `source.md` makes that migration possible.
-
----
-
-## 3. Product shape
-
-### 3.1 User flow
+A share is **the note’s Markdown**, stored in cloud object storage, opened through a **browser reader page on our domain** that renders it with the app’s own reading system.
 
 ```text
-Local note (.md + assets)
+MD Studio desktop          share service                 Aliyun OSS
+  note.md content   ──►   create + store + link   ──►   <id>/note.md
+                                                        <id>/meta.json
+                                  │
+                                  ▼
+                    https://<share-domain>/s/<id>
+                                  │
+                                  ▼
+                    browser reader (same CSS/renderers)
+```
+
+What the user shares is the file they already have. What the recipient opens is a real web page, not a file download.
+
+### Why not upload a rendered HTML artifact
+
+The previous design exported a self-contained `index.html` (styles, code highlighting and diagrams baked in) and uploaded that. The only real advantage was **embedded local images**. That advantage is deferred anyway: v1 does not upload vault images. Everything else favours storing Markdown:
+
+| | Upload HTML | Upload Markdown (chosen) |
+|---|---|---|
+| Fidelity to the desktop | A second renderer to maintain; drifts over time | Same CSS, same `marked`, Prism, Mermaid, Viz and markmap |
+| Source available | Optional private copy | The stored object *is* the source |
+| Renderer improvements | Old links keep old rendering | Old links improve with the reader |
+| Upload size | HTML + inlined assets | The `.md` itself (a few KB) |
+| Debugging | Inspect generated HTML | Inspect the note |
+| Images | Inlined — the one win | Not uploaded in v1 |
+| Complexity | Export pipeline + asset inliner | One object per share |
+
+The image gap is visible and honest: the reader replaces local image references with **“Image not included in this share”**, preserving the alt text. Remote `https:` images still load.
+
+### Consequences
+
+- The browser page needs a renderer. It is implemented as a small vanilla JS reader that reuses `app/ui/styles.css` and the same vendored libraries as the desktop app.
+- A share is an **immutable snapshot**. Editing the local note later does not change the link; share again to publish a new version.
+- Rendering happens **in the visitor’s browser**, not on the server. No headless Chrome, no render queue.
+
+---
+
+## 2. Product shape
+
+### 2.1 Desktop flow
+
+```text
+Note toolbar “Share”  /  note context menu “Share to cloud…”
         │
         ▼
 Share dialog
-  · expiry: 1h / 24h / 7d
-  · include source .md download? (optional)
-  · password? (later)
+  · link expires: 1 hour · 24 hours · 7 days
+  · [ ] allow downloading the original .md
+  · Create link
         │
         ▼
-Share Engine renders a single HTML artifact
+POST /api/shares  { markdown, title, expiresIn, download }
         │
         ▼
-Metadata API creates share + presigned PUT
-        │
-        ▼
-Direct upload to object storage
-        │
-        ▼
-Finalize; copy link / show QR
-        │
-        ▼
-Phone browser → CDN/Worker → index.html
-```
-
-### 3.2 Desktop UI
-
-Entry points:
-
-- note toolbar **Share**
-- note context menu **Share to cloud…**
-- **Share file…** for an arbitrary `.md` outside the vault
-
-Dialog:
-
-```text
-SHARE TO CLOUD
-Field notes: the quiet web
-
-Link expires
-[ 1 hour ] [ 24 hours ] [ 7 days ]
-
-[x] Allow downloading the original .md
-[ ] Password protection (later)
-
-Uploading  ███████░░░  68%
-```
-
-After upload:
-
-```text
 LINK READY
-https://share.mdstudio.app/s/8f3c…
-
-[ Copy link ] [ Show QR ] [ Open page ]
-
-Expires: Dec 15, 2026 · 22:00
-[ Stop sharing ]
+  https://share.example.com/s/8f3c…
+  [ Copy ] [ Open page ] [ Stop sharing ]
+        │
+        ▼
+Recent links (copy / open / revoke) kept locally
 ```
 
-### 3.3 Mobile page
+The desktop stores `{id, title, url, createdAt, expiresAt, deleteToken}` in `localStorage` under `mdstudio.shares`. There is no account and no server-side share list; the delete token is the ownership proof.
+
+### 2.2 Browser page
 
 - Read-only article, no app install.
-- Title, date, tags, TOC.
-- Responsive 17–18px typography.
-- Horizontal scrolling for tables/code.
-- Images and diagrams embedded.
-- External links open in a new tab.
-- Optional footer:
-  - “Download original .md”
-  - “Shared from MD Studio”
-- Open Graph metadata so chat apps show a useful preview card.
-- `noindex,nofollow`.
-- No login for public links.
+- Title / date / reading time / tags from frontmatter, body from the note.
+- Same reading column, fonts, quote, table and code styling as the desktop.
+- Diagram cards (Mermaid, DOT, markmap) with a fullscreen zoom/pan viewer.
+- Light/dark theme, following the system on first visit and remembered afterwards.
+- External links open in a new tab; wiki links are shown as inert text.
+- Footer: “Shared from MD Studio”, expiry date, optional **Download .md**.
+- Open Graph title/description for chat previews; `noindex, nofollow`.
+
+### 2.3 Mind maps
+
+````markdown
+```markmap
+# Central topic
+## Branch one
+- Point A
+- Point B
+## Branch two
+- Point C
+```
+````
+
+- `markmap` fences render in the desktop Rendered view, in Mdedit block previews, and on the share page.
+- The renderer is `markmap-lib` + `markmap-view` (with d3), lazily loaded only when a note contains a markmap block.
+- Headings define the hierarchy, nested lists become children, and inline code/emphasis survive. Links and images inside a map are reduced to their text so a map can never navigate or load a remote asset.
+- The map is laid out at the reading-column width, serialised to an SVG with a tight `viewBox`, and displayed with the same muted teal/amber palette as the app. The fullscreen viewer provides zoom and pan; the inline map stays static so page scrolling never fights the diagram.
+- A classic `#` / `##` / `-` structure is enough; no frontmatter or special plugin is required.
 
 ---
 
-## 4. Architecture
+## 3. Architecture
 
-### 4.1 Managed service (recommended default)
+### 3.1 Components
+
+| Component | Role |
+|---|---|
+| Desktop share dialog (`app/ui/app.js`) | Collects options, uploads Markdown, stores local records, revokes |
+| Share service (`server/`) | Create/read/revoke API, validation, storage adapter, static reader |
+| Aliyun OSS | Durable storage for `note.md` + `meta.json` |
+| Browser reader (`server/public/share.js`) | Fetches the note, renders it, lazy-loads diagram engines |
+
+The service has no npm dependencies. OSS requests are signed directly with the V1 HMAC-SHA1 scheme; a local-filesystem adapter is used for development.
+
+### 3.2 Storage layout
 
 ```text
-┌──────────────────────┐
-│ MD Studio desktop    │
-│ Tauri + WebView      │
-│                      │
-│  Share renderer      │
-│  native uploader     │
-└───────┬──────────────┘
-        │ 1. create share
-        ▼
-┌──────────────────────┐
-│ Share control plane  │
-│ Worker / small API   │
-│                      │
-│  auth / quotas       │
-│  share metadata      │
-│  presigned upload    │
-│  expiry / revoke     │
-└───────┬──────────────┘
-        │ 2. presigned PUT
-        ▼
-┌──────────────────────┐
-│ Object storage       │
-│ S3 / R2 / OSS        │
-│                      │
-│  index.html          │
-│  source.md (private) │
-│  manifest.json       │
-└───────┬──────────────┘
-        │ 3. serve page
-        ▼
-┌──────────────────────┐
-│ CDN / Worker /       │
-│ custom domain        │
-└───────┬──────────────┘
-        │
-        ▼
-   phone browser
+mdstudio/shares/<share-id>/
+  note.md       # the uploaded Markdown, private
+  meta.json     # title, excerpt, createdAt, expiresAt, size, sha256, download, deleteHash
 ```
 
-Why a control plane even for “just a file”:
+`<share-id>` is 128 random bits encoded with base64url (22 characters). It is never derived from the file path or title.
 
-- issue scoped presigned upload URLs without shipping cloud credentials in the desktop app
-- store expiry, revocation, source-download flag, password hash later
-- enforce quotas and delete objects
-- provide a stable public URL/domain
-- keep the large HTML bytes out of the API
+Local development uses the same layout under `server/data/shares/`.
 
-### 4.2 Bring-your-own bucket (alternative)
+### 3.3 Read path
 
-For users who already have S3/OSS:
+```text
+GET /s/<id>
+  → service checks id, metadata and expiry
+  → server-rendered shell (title, OG tags, CSP, CSS/JS links)
+  → reader fetches GET /api/shares/<id>
+  → marked + DOMPurify render the body
+  → code highlighted with Prism
+  → diagram engines loaded only when needed
+```
 
-- Desktop uploads directly with configured credentials or a presigned URL generated by the user’s own tooling.
-- Public bucket + lifecycle rule = simple, no metadata service.
-- Private bucket + signed URL = link expires, but cannot have stable revocation/password without extra service.
-- No central quota, abuse handling, or share list.
-
-This is useful as an advanced option, not the default.
-
-### 4.3 Static-only fallback
-
-If no backend is acceptable at all:
-
-- Export a self-contained `.html` locally.
-- User uploads it to their own static host or sends the file.
-- This is the existing `SHARING.md` portable mode.
-
-The cloud design should not block this fallback.
+The Markdown is delivered as JSON, never executed. The page is `no-store`, so revocation and expiry take effect immediately.
 
 ---
 
-## 5. Storage layout
+## 4. API and data
 
-One share is one prefix:
+The full request/response contract is in [`../server/README.md`](../server/README.md). Summary:
 
-```text
-shares/
-  <share-id>/
-    index.html          # public, immutable, sanitized
-    manifest.json       # metadata; public or internal
-    source.md           # private, optional
-```
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/shares` | Create a share from `{markdown, title, expiresIn, download}` |
+| `GET` | `/api/shares/:id` | Markdown + metadata for the reader |
+| `GET` | `/api/shares/:id/raw` | Download the `.md` when enabled |
+| `DELETE` | `/api/shares/:id` | Revoke with `X-Share-Token` |
+| `GET` | `/s/:id` | Browser page |
+| `GET` | `/api/health` | Service/storage status for Settings → Test connection |
 
-`share-id` is a random 128-bit URL-safe string, not derived from the note path or title.
-
-If assets are not inlined:
-
-```text
-shares/
-  <share-id>/
-    index.html
-    assets/
-      <sha256>.<ext>
-    source.md
-```
-
-Recommendation: **inline assets into `index.html` by default** (single upload, single object, no relative path bugs). Use an assets directory only when the artifact exceeds the single-file budget.
-
-### Manifest
+Metadata stored per share:
 
 ```json
 {
   "format": "mdstudio.share/1",
-  "id": "8f3c...",
+  "id": "8f3c…",
   "title": "Field notes: the quiet web",
-  "createdAt": "2026-12-08T22:00:00+08:00",
-  "expiresAt": "2026-12-15T22:00:00+08:00",
-  "sourceHash": "sha256:...",
-  "sourceAvailable": true,
-  "rendererVersion": "0.3.3",
-  "size": 183420
+  "excerpt": "A personal folder of plain-text notes…",
+  "tags": ["essays", "small-web"],
+  "date": "Dec 6, 2026",
+  "createdAt": 1796965647528,
+  "expiresAt": 1797570447528,
+  "size": 1834,
+  "sha256": "…",
+  "download": true,
+  "renderer": "mdstudio-share/1",
+  "deleteHash": "…"
 }
 ```
 
-Do not put private vault paths, usernames, or frontmatter fields in the public manifest.
+Never stored: vault path, OS username, private frontmatter keys, or the raw delete token.
+
+### Server rendering vs browser rendering
+
+The **shell** is rendered by the service (title, description, OG tags, CSP, asset URLs). The **article** is rendered by the reader in the browser. That split keeps the service small and makes every share automatically benefit from the desktop renderer version.
+
+If a future deployment needs crawlable article HTML (search, link previews with full text), a server-side renderer can be added without changing the storage format. It is deliberately out of scope for v1.
 
 ---
 
-## 6. Upload flow and API
+## 5. Rendering parity
 
-### 6.1 Create share
+The reader intentionally mirrors the desktop:
 
-```http
-POST /v1/shares
-Content-Type: application/json
+| Concern | Shared source |
+|---|---|
+| Typography, spacing, colors | `app/ui/styles.css` (served as `/styles.css`) |
+| Markdown parsing | vendored `marked` |
+| Sanitisation | vendored DOMPurify + stricter tag rules |
+| Code highlighting | vendored Prism bundle from the same language files |
+| Mermaid / Graphviz | same vendored builds, same theme variables |
+| markmap | same libraries, same palette and options |
+| Theme palettes | Paper / Night variables from `styles.css` |
 
-{
-  "title": "Field notes: the quiet web",
-  "sourceHash": "sha256:...",
-  "size": 183420,
-  "expiresIn": 604800,
-  "sourceAvailable": true
-}
-```
+What is *not* shared: the app shell (library rail, editor, settings). The share page is intentionally just the reading surface.
 
-Response:
+Divergences that are acceptable and documented:
 
-```json
-{
-  "shareId": "8f3c...",
-  "uploadUrl": "https://storage.example/...&signature=...",
-  "uploadHeaders": { "Content-Type": "text/html; charset=utf-8" },
-  "publicUrl": "https://share.mdstudio.app/s/8f3c...",
-  "expiresAt": "2026-12-15T22:00:00+08:00"
-}
-```
-
-### 6.2 Upload
-
-The native Tauri side uploads `index.html` with a single PUT.
-
-- No `text/html` execution on the API server.
-- Content-Type forced to `text/html; charset=utf-8`.
-- Max size enforced server-side.
-- Optional `source.md` uploaded to a **private** object with a separate presigned URL.
-
-### 6.3 Finalize
-
-```http
-POST /v1/shares/8f3c.../finalize
-
-{ "size": 183420, "sourceHash": "sha256:..." }
-```
-
-The server verifies object existence/size and marks the share `ready`.
-
-### 6.4 Revoke
-
-```http
-DELETE /v1/shares/8f3c...
-```
-
-Deletes objects and metadata; public URL returns 410/404.
-
-### 6.5 Metadata
-
-```http
-GET /v1/shares/8f3c.../meta
-```
-
-Used by the desktop “Shared links” list and by the page service for expiry checks.
-
-### 6.6 Local share records
-
-The desktop app keeps a local `shares.json` (not synced):
-
-```json
-[
-  {
-    "id": "8f3c...",
-    "title": "Field notes: the quiet web",
-    "url": "https://share.mdstudio.app/s/8f3c...",
-    "createdAt": 1790000000,
-    "expiresAt": 1790604800,
-    "status": "ready"
-  }
-]
-```
-
-This enables a **Shared links** panel and local revoke shortcuts.
+- Local images are placeholders.
+- Wiki links cannot navigate.
+- Mermaid/DOT diagrams are static in the article and zoomable in the viewer.
+- The share page follows the reader’s system theme rather than the author’s theme, with a manual toggle.
 
 ---
 
-## 7. Serving the page
+## 6. Security and privacy
 
-### Managed service
+Defaults:
 
-Route:
+- No automatic upload. Explicit **Create link** only.
+- Page is read-only, `noindex`, framed denied, CSP-locked.
+- Stored Markdown is never publicly served by OSS; the bucket stays private.
+- Raw `.md` download is opt-in per share.
+- Random 128-bit ids; optional upload token; per-IP rate limit.
+- Delete token required to revoke; only its hash is stored.
+- Expiry enforced on every read; expired objects are deleted.
 
-```text
-GET https://share.mdstudio.app/s/<share-id>
-```
-
-Worker behavior:
-
-1. Validate ID format.
-2. Look up metadata.
-3. If missing/revoked/expired → 404/410.
-4. Fetch `index.html` from object storage.
-5. Add/verify security headers and cache headers.
-6. Return the page.
-
-Caching:
-
-- HTML is immutable; `Cache-Control: public, max-age=300` or edge cache with revocation purge.
-- On revoke, delete object and purge cache by key.
-- Do not cache expired pages at the edge indefinitely.
-
-Security headers:
-
-```text
-Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'
-X-Content-Type-Options: nosniff
-Referrer-Policy: no-referrer
-X-Frame-Options: DENY
-```
-
-If a password/decrypt script is added later, use a hash-based CSP and a minimal trusted script.
-
-### BYO bucket
-
-- Public object URL is the share URL.
-- No expiry enforcement beyond bucket lifecycle.
-- No password/revocation UI beyond deleting the object.
-- Use a random key; never use the note filename as the public key.
-
----
-
-## 8. What gets rendered
-
-The share renderer is the same core as the app’s Rendered view, with sharing-specific rules:
-
-1. Parse frontmatter; expose only title/date/tags.
-2. Render GFM:
-   - headings, lists, quotes, tables, code, links
-   - `{width=50%}` images
-   - `<br/>` in table cells
-3. Sanitize with DOMPurify.
-4. Resolve local images:
-   - inline as data URLs
-   - downscale to ≤1600px long edge
-   - absolute/external images are not fetched by default
-5. Pre-render Mermaid and DOT to inline SVG:
-   - no Mermaid runtime on the phone
-   - fallback to code block if render fails
-6. Highlight code with Prism CSS, inline.
-7. Add mobile article CSS and TOC.
-8. Add Open Graph tags:
-   - `og:title`
-   - `og:description` from excerpt
-   - `og:type=article`
-   - optional generated cover image (later)
-9. Add strict CSP and `noindex`.
-10. Optionally add a **Download .md** link to the private source object.
-
-The public page must be deterministic for the same source and renderer version; store `sourceHash` + `rendererVersion` in the manifest.
-
----
-
-## 9. Security and privacy
-
-### Defaults
-
-- No automatic upload. Explicit **Share** action only.
-- Public page is read-only.
-- Raw `.md` is **not** publicly served by default.
-- No vault path, local username, or private frontmatter in URLs/manifest.
-- Share page sanitized and CSP-locked.
-- Random 128-bit share IDs.
-- Expiry and revoke.
-
-### Threats
+Threats and mitigations:
 
 | Threat | Mitigation |
 |---|---|
-| Note contains malicious script | DOMPurify; no scripts in artifact; strict CSP |
-| Source `.md` leaks | private object; separate signed URL; default off |
-| Link guessed/enumerated | 128-bit random ID; rate limiting |
-| Link forwarded publicly | expiry; revoke; optional password |
-| Path traversal via assets | resolve within asset root; reject `..` |
-| Upload abuse | quotas; max size; content-type allowlist; abuse reporting |
-| Object storage credentials leaked | presigned URLs only; never ship keys |
-| Expired page still cached | Worker metadata check + purge on revoke |
-| Search indexing | `noindex,nofollow`; robots.txt |
-| Sensitive metadata in OG tags | only title/excerpt explicitly approved |
+| Malicious HTML/JS inside a note | DOMPurify (no scripts, handlers, `javascript:` URLs, `<style>`), strict CSP |
+| Link guessed/enumerated | 128-bit random id, rate limiting |
+| Link forwarded publicly | Expiry, revoke, delete token |
+| Bucket enumeration | Private bucket, no public domain |
+| Credentials leaked to clients | OSS keys live only in the service; desktop never sees them |
+| Path traversal | Static server resolves inside known roots |
+| Search indexing | `noindex`, `nofollow`, `X-Robots-Tag` |
+| Expired page cached | `Cache-Control: no-store` on page and API |
 
-### Password protection (later)
-
-Preferred approach:
-
-- Encrypt HTML client-side with AES-GCM.
-- Password-derived key; key material in URL fragment (`#k=...`) so it is never sent to the server.
-- Shared page decrypts in browser.
-- Requires a small trusted script and CSP hash.
-- Password hash/verifier not stored in plaintext.
-
-Alternative: Worker checks a password cookie before serving; simpler UX but requires backend auth and leaks existence timing. Choose after product validation.
+Passwords are not implemented. If added later, client-side AES-GCM with the key in the URL fragment is the preferred route; a server password gate leaks existence timing and needs session handling.
 
 ---
 
-## 10. Quotas, expiry, costs
+## 7. Limits, quotas, cost
 
-Suggested MVP limits:
+Starting limits:
 
-- Max share artifact: **20 MB**
-- Max source `.md`: **5 MB**
-- Max shares per install/day: **50**
-- Expiry choices: 1 hour / 24 hours / 7 days
-- Max expiry: 30 days
-- Anonymous sharing: yes, rate-limited by install ID + IP
-- Signed-in sharing (later): higher quotas and share management
+- 1 MB Markdown per share
+- 40 shares per IP per hour
+- 1 h / 24 h / 7 d lifetimes, 30-day hard cap
+- No account; no cross-device share list
 
-Cost profile:
+Cost is OSS storage plus egress. Notes are measured in kilobytes, so the dominant cost at personal scale is request count. Abuse control (rate limit, optional upload token) matters more than capacity.
 
-- Object storage: cents per GB-month.
-- CDN egress: provider-dependent; R2 has no egress fee, OSS/COS may charge.
-- Worker requests: negligible for small volumes.
-- Main cost is abuse/moderation if the service becomes public.
-
-For China accessibility:
-
-- Cloudflare R2 may be slow or unreliable without a China network.
-- Aliyun OSS + CDN or Tencent COS + CDN is likely better for mainland users, but requires ICP/domain/compliance planning.
-- This is a deployment decision, not a format decision.
+For mainland China, Aliyun OSS plus a filed domain is the practical deployment; Cloudflare R2 is cheaper globally but slower or unreliable without a China network.
 
 ---
 
-## 11. Desktop implementation shape
+## 8. What is implemented
 
-### New Rust commands (suggested)
+- Desktop: toolbar share button, note context-menu entry, share dialog (expiry, download toggle), result view with copy/open/revoke, recent-links list, Settings → Cloud sharing with **Test connection**.
+- Service: create/read/revoke, Markdown validation, local and OSS storage, expiry sweep, rate limit, optional upload token, CORS for the Tauri WebView, strict CSP, static asset serving from the app bundle.
+- Reader: Markdown + GFM, Prism code blocks, Mermaid, DOT, **markmap**, image placeholders, wiki-link handling, light/dark theme, fullscreen diagram viewer, download link, Open Graph tags.
+- Tests: `npm test` in `server/` (18 tests).
 
-```rust
-#[tauri::command]
-fn cloud_create_share(request: CloudShareRequest) -> Result<CloudShareDraft, String>;
-
-#[tauri::command]
-fn cloud_upload_share(draft: CloudShareDraft, html: String, source: Option<String>) -> Result<CloudShareResult, String>;
-
-#[tauri::command]
-fn cloud_finalize_share(id: String) -> Result<CloudShareResult, String>;
-
-#[tauri::command]
-fn cloud_revoke_share(id: String) -> Result<(), String>;
-
-#[tauri::command]
-fn cloud_list_shares() -> Result<Vec<CloudShareRecord>, String>;
-```
-
-### Frontend modules
-
-```text
-share/
-  render-share.js      # Markdown/assets/diagrams → HTML
-  share-dialog.js      # options, progress, link/QR
-  share-records.js     # local list of shared links
-```
-
-### Config
-
-- Service base URL
-- Optional custom share domain
-- Timeout/retry policy
-- Local share records path
-- Provider/bucket config only for BYO mode
-
-Never store cloud secret keys in localStorage or the frontend.
-
-### Failure handling
-
-- Upload interrupted → resume/retry; keep draft id.
-- Finalize failure → do not show link; offer retry/delete.
-- Expired draft → cleanup.
-- Offline → keep local HTML and offer local export instead.
+Not implemented: vault images, passwords, accounts, multi-note bundles, web editing, analytics.
 
 ---
 
-## 12. Phases
+## 9. Roadmap
 
-### Phase 1 — cloud artifact MVP (3–5 days)
+### Next (high value)
 
-- Render self-contained HTML.
-- Create share + presigned upload.
-- Upload `index.html`; finalize.
-- Copy link + QR.
-- Expiry 24h/7d.
-- Revoke/delete.
-- Mobile page with responsive CSS, diagrams, images.
-- No password, no source download yet.
+1. **Images** — upload referenced vault images next to `note.md` and rewrite URLs; report missing images before upload.
+2. **Update a share** — keep the id, replace `note.md`, bump `renderer`/`updatedAt`; UI “Update link”.
+3. **Share list on the server** — signed-in (or token-scoped) list for managing links across devices.
 
-### Phase 2 — source copy + share management (2–3 days)
+### Later
 
-- Optional private `source.md`.
-- **Download original** button with signed URL.
-- Shared links list in desktop settings.
-- Revoke from list.
-- Share count/quota UI.
-
-### Phase 3 — password / custom domain (2–3 days)
-
-- Client-side encrypted page or Worker password gate.
-- Custom domain/branding.
-- Open Graph cover image.
-- Signed-in quotas.
-
-### Phase 4 — optional server rendering
-
-Only if needed:
-
-- server-side renderer for updates/themes
-- web editor
-- multi-note bundle
-- analytics (privacy-preserving)
+4. Password protection (client-side encryption).
+5. Custom domain per workspace; branded covers.
+6. Server-side prerender for SEO/social previews.
+7. Cleanup lifecycle automation in OSS for abandoned drafts.
 
 ---
 
-## 13. Acceptance criteria
+## 10. Acceptance criteria
 
-- A local note with Chinese text, tables, code, images, Mermaid, and DOT can be uploaded in one action.
-- Phone Safari/Chrome/WeChat browser opens the link and renders correctly.
-- No network requests to third-party domains from the page.
-- Raw `.md` is not publicly accessible unless the user enabled download.
-- Share link expires at the selected time.
-- Revoke makes the link return 404/410 promptly.
-- Link ID is random and not derived from the note path/title.
-- Upload progress, retry, and cancel work.
-- Large artifact over 20MB fails with a clear message and no orphan object.
-- Source `.md` with malicious HTML/scripts cannot execute on the share page.
-- Shared page has correct OG title/description for chat previews.
-- Desktop app can list and revoke its shares.
+- A note with Chinese text, headings, lists, quotes, a table, code, Mermaid, DOT and a markmap block uploads in one action.
+- The link opens on phone Safari/Chrome/WeChat browser and looks like the desktop reading view.
+- The mind map renders as a real tree, not as a code block.
+- Local images show a clear placeholder instead of a broken icon; no request to a missing relative path.
+- The page makes no third-party requests except explicitly referenced `https:` images.
+- Expired links return `410`; revoked links return `404` immediately.
+- The raw `.md` is downloadable only when the author enabled it.
+- Malicious HTML in a note cannot execute.
+- The desktop can copy, open and revoke a link, and remembers recent links across restarts.
+- `npm test` passes; `node scripts/oss-check.mjs` succeeds against a real bucket.
 
 ---
 
-## 14. Open decisions
+## 11. Open decisions
 
-1. **Managed service vs bring-your-own bucket** — recommendation: managed service for normal users, BYO as advanced.
-2. **Provider** — Cloudflare R2 (cheap/global) vs Aliyun OSS (China) vs S3.
-3. **Domain** — `share.mdstudio.app` vs custom domain.
-4. **Accounts** — anonymous first, optional sign-in later.
-5. **Source download** — default off, opt-in per share.
-6. **Password** — Phase 3, or required for all shares?
-7. **TTL default** — 24h or 7d?
-8. **Abuse policy** — public service requires reporting/takedown workflow.
-9. **Multi-note bundles** — out of scope for file-level v1.
-
----
-
-## 15. Recommendation
-
-Ship **file-level cloud sharing with rendered HTML as the public artifact**:
-
-1. One note → one self-contained HTML snapshot.
-2. Direct upload to object storage via presigned URL.
-3. Public link served by CDN/Worker, mobile-friendly and read-only.
-4. Optional private `source.md` for download/portability.
-5. TTL + revoke + quotas from day one.
-6. Defer server-side Markdown rendering, password protection, and multi-note bundles.
-
-This keeps the implementation small, stays consistent with MD Studio’s local-first model, and still gives the phone a real web page rather than a raw Markdown download.
+1. **Default expiry** — currently 24 h in the dialog.
+2. **Managed vs self-hosted service** — the repo ships a self-hostable service; a hosted `share.mdstudio.app` would need abuse handling and filing.
+3. **Image upload** — next milestone; needs a size budget and a privacy decision (vault images may contain private material).
+4. **Accounts** — anonymous + delete token is enough for v1; accounts unlock cross-device management.
+5. **Renderer version pinning per share** — currently every share uses the latest reader; pin only if a renderer regression must not affect old links.

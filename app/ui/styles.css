@@ -2170,3 +2170,88 @@ button:active { transform: translateY(1px); }
 .folder-row.drop-before,
 .note-row.drop-before { background: var(--teal-soft); outline: 1px dashed var(--teal); outline-offset: 1px; }
 .note-row.drop-after { box-shadow: inset 0 -2px 0 var(--teal); }
+
+/* ---------- cloud sharing ---------- */
+.settings-hint { margin: 0 0 9px; color: var(--faint); font-size: 11px; line-height: 1.5; }
+.settings-share-status { display: inline-flex; align-items: center; color: var(--faint); font-size: 10.5px; }
+.settings-share-status.ok { color: var(--teal); }
+.settings-share-status.bad { color: var(--red); }
+.settings-advanced { margin-top: 10px; }
+.settings-advanced summary { cursor: pointer; color: var(--faint); font-size: 10px; }
+.settings-advanced .modal-input { margin-top: 8px; }
+#settingsShareEndpoint { margin-bottom: 8px; }
+
+.share-modal { width: min(480px, 100%); }
+.share-note {
+  overflow: hidden;
+  margin: 13px 0 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.share-options { margin-top: 14px; }
+.share-field { margin-bottom: 12px; }
+.share-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.share-ttls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.share-ttls button {
+  height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--muted);
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 600;
+}
+.share-ttls button:hover { border-color: var(--control-border); color: var(--ink); }
+.share-ttls button.active { border-color: var(--teal); background: var(--teal-soft); color: #174b40; }
+.share-check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.share-check input { accent-color: var(--teal); }
+.share-hint { margin: 10px 0 0; color: var(--faint); font-size: 11px; line-height: 1.5; }
+.share-error { margin: 10px 0 0; color: var(--red); font-size: 11.5px; line-height: 1.5; }
+.share-link-row { display: flex; gap: 6px; }
+.share-url { flex: 1; font-family: var(--mono); font-size: 11px; }
+.share-result-meta { margin-top: 8px; color: var(--faint); font-family: var(--mono); font-size: 10px; }
+.share-result-actions { display: flex; gap: 8px; margin-top: 12px; }
+.modal-btn.danger-ghost { border-color: rgba(179, 38, 30, .32); background: transparent; color: var(--red); }
+.modal-btn.danger-ghost:hover { background: rgba(179, 38, 30, .06); color: var(--red); }
+.share-recents { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.share-recent-list { display: grid; gap: 6px; max-height: 156px; overflow: auto; }
+.share-recent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--paper);
+}
+.share-recent-main { flex: 1; min-width: 0; }
+.share-recent-title { overflow: hidden; color: var(--ink-soft); font-size: 11.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.share-recent-meta { margin-top: 2px; color: var(--faint); font-family: var(--mono); font-size: 9px; }
+.share-recent-actions { display: flex; gap: 1px; }
+.share-recent-actions button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+}
+.share-recent-actions button:hover { background: var(--paper-high); color: var(--ink); }
+.share-recent-actions .lucide { width: 12px; height: 12px; }

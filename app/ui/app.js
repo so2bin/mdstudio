@@ -45,6 +45,27 @@
     saveState: $("#saveState"),
     viewToggle: $("#viewToggle"),
     syncBtn: $("#syncBtn"),
+    shareBtn: $("#shareBtn"),
+    shareModal: $("#shareModal"),
+    shareNoteTitle: $("#shareNoteTitle"),
+    shareOptions: $("#shareOptions"),
+    shareResult: $("#shareResult"),
+    shareUrl: $("#shareUrl"),
+    shareResultMeta: $("#shareResultMeta"),
+    shareError: $("#shareError"),
+    shareDownload: $("#shareDownload"),
+    shareTtls: $("#shareTtls"),
+    shareSubmit: $("#shareSubmit"),
+    shareClose: $("#shareClose"),
+    shareCopyBtn: $("#shareCopyBtn"),
+    shareOpen: $("#shareOpen"),
+    shareRevoke: $("#shareRevoke"),
+    shareRecents: $("#shareRecents"),
+    shareRecentList: $("#shareRecentList"),
+    settingsShareEndpoint: $("#settingsShareEndpoint"),
+    settingsShareToken: $("#settingsShareToken"),
+    settingsShareTest: $("#settingsShareTest"),
+    settingsShareStatus: $("#settingsShareStatus"),
     sourcePane: $("#sourcePane"),
     previewPane: $("#previewPane"),
     editorHost: $("#editorHost"),
@@ -119,6 +140,11 @@
     dragStartX: 0,
     dragStartWidth: 880,
     toastTimer: null,
+    shareEndpoint: localStorage.getItem("mdstudio.share.endpoint") || "",
+    shareToken: localStorage.getItem("mdstudio.share.token") || "",
+    shareTtl: 86400,
+    shareBusy: false,
+    shareRecord: null,
   };
 
   /* ------------------------------------------------------------------ */
@@ -229,6 +255,34 @@
       "The graph is not decoration. It is a way to notice which claim is carrying too much weight.",
       "",
       "See also [[quiet-web]].",
+    ].join("\n"),
+    "essays/mind-map-outline.md": [
+      "---",
+      "title: Mapping an essay as a mind map",
+      "tags: essays, markmap",
+      "date: Dec 2, 2026",
+      "---",
+      "# Mapping an essay as a mind map",
+      "",
+      "Drafting starts with the shape of the argument, not the first sentence. A mind map keeps the branches visible while the prose is still provisional.",
+      "",
+      F + "markmap",
+      "# The quiet web",
+      "## Why plain text",
+      "- Portable in ten years",
+      "- Diffable in git",
+      "- Readable without an app",
+      "## Where sync fits",
+      "- Immutable revisions",
+      "- S3 or OSS as a destination",
+      "- Conflicts stay visible",
+      "## What to leave out",
+      "- Accounts",
+      "- Feeds",
+      "- Analytics",
+      F,
+      "",
+      "The map is a sketch, not an outline. Once a branch carries too many children, it is usually two essays wearing one title.",
     ].join("\n"),
     "reading-log/autumn-reading-list.md": [
       "---",
@@ -348,6 +402,7 @@
     ["essays/quiet-web.md", "Field notes: the quiet web", "A personal folder of plain-text notes ages better than any hosted workspace.", ["essays", "small-web"], 1765000000],
     ["architecture/sync-topology.md", "Sync topology & graph notes", "Only changed SHA-256 chunks replicate to S3 when the device is online.", ["architecture", "mermaid"], 1764900000],
     ["essays/graphviz-for-writers.md", "Graphviz for writers", "Using DOT digraphs to map essay arguments before drafting prose.", ["diagrams", "graphviz"], 1764700000],
+    ["essays/mind-map-outline.md", "Mapping an essay as a mind map", "Hold the argument's shape in a markmap block before drafting a single sentence.", ["essays", "markmap"], 1764600000],
     ["reading-log/autumn-reading-list.md", "Autumn reading list", "Notes on Stewart Brand, Robin Sloan, and vernacular software tools.", ["reading", "books"], 1764300000],
     ["essays/plain-text-longevity.md", "Plain-text longevity", "Why UTF-8 files outlast every proprietary note database.", ["essays", "plain-text"], 1763500000],
     ["architecture/local-first.md", "Local-first, by default", "The app opens a folder, not an account.", ["architecture", "sync"], 1762900000],
@@ -451,6 +506,10 @@
       return out;
     }
     if (cmd === "read_asset") return args.path;
+    if (cmd === "open_external") {
+      window.open(args.url, "_blank", "noopener");
+      return null;
+    }
     throw new Error(`Unknown mock command: ${cmd}`);
   };
 
@@ -1204,7 +1263,7 @@
   };
 
   const renderDiagramInspector = () => {
-    const match = /```(mermaid|dot|graphviz|gv)\s*\n([\s\S]*?)```/i.exec(state.content);
+    const match = /```(mermaid|dot|graphviz|gv|markmap)\s*\n([\s\S]*?)```/i.exec(state.content);
     if (!match) {
       els.diagramLang.textContent = "—";
       els.diagramSource.textContent = "No diagram in this note.";
@@ -1215,30 +1274,145 @@
     els.diagramSource.textContent = match[2].trim();
   };
 
+  const MARKMAP_COLORS = ["#2f6f62", "#b8802f", "#4a6d7a", "#7c6a44", "#8a5a3c", "#5c6f4a"];
+
+  let markmapModules = null;
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[data-lazy="${src}"]`);
+    if (existing) {
+      if (existing.dataset.loaded === "1") { resolve(); return; }
+      existing.addEventListener("load", resolve);
+      existing.addEventListener("error", () => reject(new Error(`Could not load ${src}`)));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.lazy = src;
+    script.addEventListener("load", () => { script.dataset.loaded = "1"; resolve(); });
+    script.addEventListener("error", () => reject(new Error(`Could not load ${src}`)));
+    document.head.appendChild(script);
+  });
+
+  const ensureMarkmap = async () => {
+    if (window.markmap && window.markmap.Markmap && window.markmap.Transformer) return window.markmap;
+    if (!markmapModules) {
+      markmapModules = (async () => {
+        if (!window.d3) await loadScript("vendor/d3.min.js");
+        if (!window.markmap || !window.markmap.Transformer) await loadScript("vendor/markmap-lib.js");
+        if (!window.markmap || !window.markmap.Markmap) await loadScript("vendor/markmap-view.js");
+        if (!window.markmap || !window.markmap.Markmap) throw new Error("The mind map renderer did not initialise");
+        return window.markmap;
+      })().catch((err) => {
+        markmapModules = null;
+        throw err;
+      });
+    }
+    return markmapModules;
+  };
+
+  const MARKMAP_THEME = [
+    "--markmap-font: 400 14px/19px var(--reading-font, sans-serif)",
+    "--markmap-text-color: var(--ink, #1e1c19)",
+    "--markmap-a-color: var(--teal, #2f6f62)",
+    "--markmap-a-hover-color: var(--teal, #2f6f62)",
+    "--markmap-code-bg: var(--code-bg, #f4f0e7)",
+    "--markmap-code-color: var(--code-string, #8a5a1f)",
+    "--markmap-circle-open-bg: var(--paper-hi, #fefcf8)",
+    "--markmap-highlight-bg: var(--amber-soft, #ffeedd)",
+    "--markmap-highlight-node-bg: rgba(47, 111, 98, .08)",
+    "--markmap-table-border: 1px solid var(--rule, #e6e2d9)",
+  ].join(";");
+
+  // markmap-lib parses with HTML enabled; node labels must be treated as
+  // untrusted HTML before they reach the SVG foreignObject.
+  const sanitizeMarkmapTree = (node) => {
+    if (!node) return;
+    if (typeof node.content === "string" && node.content) {
+      node.content = DOMPurify.sanitize(node.content, {
+        USE_PROFILES: { html: true },
+        FORBID_TAGS: ["a", "img", "picture", "source", "video", "audio", "iframe", "object", "embed",
+          "form", "input", "button", "select", "textarea", "style", "script", "link", "meta", "base"],
+        FORBID_ATTR: ["src", "srcset", "href", "xlink:href", "formaction"],
+      });
+    }
+    (node.children || []).forEach(sanitizeMarkmapTree);
+  };
+
+  const renderMarkmapSvg = async (source, width) => {
+    const mm = await ensureMarkmap();
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;height:1600px;pointer-events:none;`;
+    document.body.appendChild(host);
+    try {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "markmap");
+      svg.setAttribute("width", String(width));
+      svg.setAttribute("height", "1600");
+      svg.setAttribute("style", MARKMAP_THEME);
+      host.appendChild(svg);
+      const { root } = new mm.Transformer().transform(source);
+      sanitizeMarkmapTree(root);
+      const options = mm.deriveOptions({
+        color: MARKMAP_COLORS,
+        colorFreezeLevel: 2,
+        spacingHorizontal: 72,
+        spacingVertical: 10,
+        paddingX: 12,
+        nodeMinHeight: 18,
+        maxWidth: 260,
+      });
+      const view = mm.Markmap.create(svg, { ...options, duration: 0, autoFit: false });
+      await view.setData(root);
+      // The first pass measures node text before the browser has flushed the
+      // foreignObject layout; a second pass uses the real widths.
+      await view.renderData();
+      const group = svg.querySelector("g");
+      if (!group) throw new Error("The mind map produced no content");
+      const svgRect = svg.getBoundingClientRect();
+      const box = group.getBoundingClientRect();
+      if (!box.width || !box.height) throw new Error("The mind map could not be measured");
+      const pad = 12;
+      const x = box.left - svgRect.left - pad;
+      const y = box.top - svgRect.top - pad;
+      const w = Math.ceil(box.width + pad * 2);
+      const h = Math.ceil(box.height + pad * 2);
+      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+      svg.setAttribute("width", String(w));
+      svg.setAttribute("height", String(h));
+      return svg.outerHTML;
+    } finally {
+      host.remove();
+    }
+  };
+
   const decorateDiagrams = async (token) => {
     const codes = $$("pre > code", els.rendered);
     let index = 0;
     for (const code of codes) {
       const cls = code.className || "";
-      const m = /language-(mermaid|dot|graphviz|gv)/i.exec(cls);
+      const m = /language-(mermaid|dot|graphviz|gv|markmap)/i.exec(cls);
       if (!m) continue;
-      const lang = m[1].toLowerCase() === "gv" ? "graphviz" : m[1].toLowerCase();
+      const rawLang = m[1].toLowerCase();
+      const lang = rawLang === "gv" ? "graphviz" : rawLang;
+      const label = lang === "mermaid" ? "MERMAID" : lang === "markmap" ? "MIND MAP" : "GRAPHVIZ";
+      const engine = lang === "mermaid" ? "flowchart" : lang === "markmap" ? "markmap" : "dot";
       const source = code.textContent;
       const pre = code.parentElement;
       const figure = document.createElement("figure");
       figure.className = "diagram-block";
       figure.innerHTML = `
         <div class="diagram-head">
-          ${icon(lang === "mermaid" ? "workflow" : "git-branch")}
-          <span>${lang === "mermaid" ? "MERMAID" : "GRAPHVIZ"} · DIAGRAM</span>
-          <span class="diagram-engine">${lang === "mermaid" ? "flowchart" : "dot"}</span>
+          ${icon(lang === "mermaid" ? "workflow" : lang === "markmap" ? "network" : "git-branch")}
+          <span>${label} · DIAGRAM</span>
+          <span class="diagram-engine">${engine}</span>
           <button class="diagram-full" type="button" title="Open fullscreen" aria-label="Open diagram fullscreen">${icon("expand")}</button>
         </div>
         <div class="diagram-canvas"><div class="diagram-loading">Rendering diagram…</div></div>
       `;
       pre.replaceWith(figure);
       const canvas = $(".diagram-canvas", figure);
-      canvas.classList.add(lang === "mermaid" ? "mermaid-canvas" : "graphviz-canvas");
+      canvas.classList.add(lang === "mermaid" ? "mermaid-canvas" : lang === "markmap" ? "markmap-canvas" : "graphviz-canvas");
       const id = `mmd-${Date.now()}-${index++}`;
       try {
         if (lang === "mermaid") {
@@ -1249,6 +1423,11 @@
             ADD_TAGS: ["style"],
             ADD_ATTR: ["style"],
           });
+        } else if (lang === "markmap") {
+          const width = Math.max(320, Math.min(880, (canvas.clientWidth || 720) - 30));
+          const svg = await renderMarkmapSvg(source, width);
+          if (token !== state.renderToken) return;
+          canvas.innerHTML = svg;
         } else {
           const viz = new Viz();
           const svg = await viz.renderString(source, { engine: "dot" });
@@ -1267,7 +1446,9 @@
       }
       $(".diagram-full", figure).addEventListener("click", () => {
         const svg = canvas.querySelector("svg");
-        if (svg) openDiagramViewer(svg, `${lang === "mermaid" ? "Mermaid" : "Graphviz"} · diagram`);
+        if (!svg) return;
+        const title = lang === "mermaid" ? "Mermaid" : lang === "markmap" ? "Mind map" : "Graphviz";
+        openDiagramViewer(svg, `${title} · diagram`);
       });
     }
     refreshIcons();
@@ -1338,6 +1519,9 @@
         ADD_TAGS: ["style"],
         ADD_ATTR: ["style"],
       });
+    }
+    if (lang === "markmap") {
+      return renderMarkmapSvg(source, 720);
     }
     const viz = new Viz();
     const svg = await viz.renderString(source, { engine: "dot" });
@@ -2261,6 +2445,246 @@
     });
   };
 
+  /* ------------------------------------------------------------------ */
+  /* cloud sharing                                                      */
+  /* ------------------------------------------------------------------ */
+
+  const SHARE_KEY = "mdstudio.shares";
+
+  const shareRecords = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(SHARE_KEY) || "[]");
+      return Array.isArray(value) ? value.filter((item) => item && item.id && item.url) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const saveShareRecords = (records) => {
+    try {
+      localStorage.setItem(SHARE_KEY, JSON.stringify(records.slice(0, 20)));
+    } catch { /* storage full or private mode */ }
+  };
+
+  const shareEndpointValue = () => {
+    const raw = String(state.shareEndpoint || "").trim().replace(/\/+$/, "");
+    if (!raw) return "";
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  };
+
+  const formatShareWhen = (ms) => {
+    const date = new Date(Number(ms));
+    if (!ms || Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
+  const setShareTtl = (ttl) => {
+    state.shareTtl = ttl;
+    $$("#shareTtls button").forEach((button) => {
+      button.classList.toggle("active", Number(button.dataset.ttl) === ttl);
+    });
+  };
+
+  const showShareError = (message) => {
+    els.shareError.textContent = message;
+    els.shareError.hidden = false;
+  };
+
+  const showShareResult = (record) => {
+    state.shareRecord = record;
+    els.shareOptions.hidden = true;
+    els.shareResult.hidden = false;
+    els.shareSubmit.hidden = true;
+    els.shareUrl.value = record.url;
+    els.shareResultMeta.textContent = `Expires ${formatShareWhen(record.expiresAt)} · rendered from Markdown`;
+    setTimeout(() => {
+      els.shareUrl.focus();
+      els.shareUrl.select();
+    }, 30);
+  };
+
+  const showShareOptions = () => {
+    state.shareRecord = null;
+    els.shareOptions.hidden = false;
+    els.shareResult.hidden = true;
+    els.shareSubmit.hidden = false;
+  };
+
+  const renderShareRecents = () => {
+    const records = shareRecords();
+    if (!records.length) {
+      els.shareRecents.hidden = true;
+      return;
+    }
+    els.shareRecents.hidden = false;
+    els.shareRecentList.innerHTML = records.slice(0, 5).map((record) => {
+      const expired = Number(record.expiresAt) <= Date.now();
+      return `
+        <div class="share-recent" data-share-id="${escapeHtml(record.id)}">
+          <div class="share-recent-main">
+            <div class="share-recent-title">${escapeHtml(record.title || "Shared note")}</div>
+            <div class="share-recent-meta">${expired ? "Expired" : "Expires"} ${escapeHtml(formatShareWhen(record.expiresAt))}</div>
+          </div>
+          <div class="share-recent-actions">
+            <button type="button" data-share-action="copy" title="Copy link" aria-label="Copy link">${icon("copy")}</button>
+            <button type="button" data-share-action="open" title="Open page" aria-label="Open page">${icon("external-link")}</button>
+            <button type="button" data-share-action="revoke" title="Stop sharing" aria-label="Stop sharing">${icon("trash-2")}</button>
+          </div>
+        </div>`;
+    }).join("");
+    refreshIcons();
+  };
+
+  const openShareModal = async (path = null) => {
+    if (path && (!state.current || state.current.path !== path)) await openNote(path);
+    if (!state.current) {
+      toast("Open a note before sharing it");
+      return;
+    }
+    showShareOptions();
+    els.shareError.hidden = true;
+    els.shareNoteTitle.textContent = state.current.title;
+    els.shareDownload.checked = false;
+    setShareTtl(86400);
+    els.shareSubmit.disabled = false;
+    els.shareSubmit.textContent = "Create link";
+    renderShareRecents();
+    if (!shareEndpointValue()) {
+      showShareError("Add your share server in Settings → Cloud sharing. It stores the Markdown and serves the read-only page.");
+      els.shareSubmit.disabled = true;
+    }
+    els.shareModal.hidden = false;
+    setTimeout(() => els.shareSubmit.focus(), 30);
+  };
+
+  const closeShareModal = () => {
+    if (!els.shareModal || els.shareModal.hidden) return;
+    els.shareModal.hidden = true;
+    els.shareBtn.focus();
+  };
+
+  const createShareLink = async () => {
+    if (state.shareBusy || !state.current) return;
+    const endpoint = shareEndpointValue();
+    if (!endpoint) {
+      showShareError("Add your share server in Settings → Cloud sharing first.");
+      return;
+    }
+    const saved = await ensureSaved();
+    if (!saved) return;
+    const markdown = state.content;
+    if (!markdown.trim()) {
+      showShareError("This note is empty.");
+      return;
+    }
+    state.shareBusy = true;
+    els.shareError.hidden = true;
+    els.shareSubmit.disabled = true;
+    els.shareSubmit.textContent = "Creating link…";
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (state.shareToken) headers.Authorization = `Bearer ${state.shareToken}`;
+      const response = await fetch(`${endpoint}/api/shares`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          markdown,
+          title: state.current.title,
+          expiresIn: state.shareTtl,
+          download: els.shareDownload.checked,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `Share server returned ${response.status}`);
+      const record = {
+        id: payload.id,
+        title: state.current.title,
+        url: payload.url,
+        createdAt: payload.createdAt,
+        expiresAt: payload.expiresAt,
+        deleteToken: payload.deleteToken,
+      };
+      saveShareRecords([record, ...shareRecords().filter((item) => item.id !== record.id)]);
+      showShareResult(record);
+      renderShareRecents();
+      toast("Share link created");
+    } catch (err) {
+      const raw = String(err && err.message ? err.message : err);
+      const message = /failed to fetch|networkerror|load failed/i.test(raw)
+        ? `Could not reach ${endpoint}. Is the share server running?`
+        : raw;
+      showShareError(message);
+    } finally {
+      state.shareBusy = false;
+      els.shareSubmit.disabled = false;
+      els.shareSubmit.textContent = "Create link";
+    }
+  };
+
+  const revokeShareRecord = async (record) => {
+    if (!record) return false;
+    const ok = await confirmAction({
+      kicker: "STOP SHARING",
+      title: "Revoke this link?",
+      copy: "The page will stop working immediately. The local note is untouched.",
+      button: "Stop sharing",
+    });
+    if (!ok) return false;
+    let origin = shareEndpointValue();
+    try {
+      origin = new URL(record.url).origin;
+    } catch { /* keep the configured endpoint */ }
+    try {
+      const response = await fetch(`${origin}/api/shares/${encodeURIComponent(record.id)}`, {
+        method: "DELETE",
+        headers: { "X-Share-Token": record.deleteToken || "" },
+      });
+      if (!response.ok && response.status !== 404) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || `Server returned ${response.status}`);
+      }
+      saveShareRecords(shareRecords().filter((item) => item.id !== record.id));
+      return true;
+    } catch (err) {
+      toast(`Could not revoke link: ${err && err.message ? err.message : err}`);
+      return false;
+    }
+  };
+
+  const saveShareSettings = () => {
+    state.shareEndpoint = String(els.settingsShareEndpoint.value || "").trim().replace(/\/+$/, "");
+    state.shareToken = String(els.settingsShareToken.value || "").trim();
+    try {
+      localStorage.setItem("mdstudio.share.endpoint", state.shareEndpoint);
+      localStorage.setItem("mdstudio.share.token", state.shareToken);
+    } catch { /* storage unavailable */ }
+  };
+
+  const testShareConnection = async () => {
+    saveShareSettings();
+    const endpoint = shareEndpointValue();
+    const status = els.settingsShareStatus;
+    if (!endpoint) {
+      status.textContent = "Enter a server URL first";
+      status.className = "settings-share-status bad";
+      return;
+    }
+    status.textContent = "Checking…";
+    status.className = "settings-share-status";
+    try {
+      const response = await fetch(`${endpoint}/api/health`, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const health = await response.json();
+      status.textContent = health.ok
+        ? `Connected · ${health.storage} storage${health.ui === false ? " · reader assets missing" : ""}`
+        : "Server reachable, storage is not healthy";
+      status.className = `settings-share-status ${health.ok ? "ok" : "bad"}`;
+    } catch (err) {
+      status.textContent = `Could not connect: ${err && err.message ? err.message : err}`;
+      status.className = "settings-share-status bad";
+    }
+  };
+
   const openSettings = () => {
     const modal = els.settingsModal;
     if (!modal) return;
@@ -2270,6 +2694,12 @@
     }
     applyReadingPrefs();
     loadAppInfo();
+    if (els.settingsShareEndpoint) {
+      els.settingsShareEndpoint.value = state.shareEndpoint;
+      els.settingsShareToken.value = state.shareToken;
+      els.settingsShareStatus.textContent = "";
+      els.settingsShareStatus.className = "settings-share-status";
+    }
     modal.hidden = false;
     const previousFocus = document.activeElement;
     const closeBtn = $("#settingsClose");
@@ -2607,6 +3037,69 @@
       applySidebarState();
     });
     els.settingsBtn.addEventListener("click", openSettings);
+    els.shareBtn.addEventListener("click", () => openShareModal());
+    els.shareClose.addEventListener("click", closeShareModal);
+    els.shareModal.addEventListener("pointerdown", (event) => {
+      if (event.target === els.shareModal) closeShareModal();
+    });
+    els.shareModal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeShareModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = $$("button, input", els.shareModal).filter((el) => !el.disabled && el.getClientRects().length);
+      if (!focusable.length) return;
+      const index = focusable.indexOf(document.activeElement);
+      event.preventDefault();
+      focusable[(index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length].focus();
+    });
+    els.shareSubmit.addEventListener("click", createShareLink);
+    els.shareCopyBtn.addEventListener("click", async () => {
+      const ok = await copyToClipboard(state.shareRecord ? state.shareRecord.url : els.shareUrl.value);
+      els.shareCopyBtn.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(() => { els.shareCopyBtn.textContent = "Copy"; }, 1400);
+    });
+    els.shareOpen.addEventListener("click", () => {
+      if (state.shareRecord) openExternalUrl(state.shareRecord.url);
+    });
+    els.shareRevoke.addEventListener("click", async () => {
+      if (!state.shareRecord) return;
+      if (await revokeShareRecord(state.shareRecord)) {
+        toast("Link revoked");
+        showShareOptions();
+        renderShareRecents();
+      }
+    });
+    els.shareTtls.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-ttl]");
+      if (button) setShareTtl(Number(button.dataset.ttl));
+    });
+    els.shareRecentList.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-share-action]");
+      if (!button) return;
+      const row = button.closest("[data-share-id]");
+      const record = shareRecords().find((item) => item.id === (row && row.dataset.shareId));
+      if (!record) return;
+      const action = button.dataset.shareAction;
+      if (action === "copy") {
+        const ok = await copyToClipboard(record.url);
+        toast(ok ? "Link copied" : "Could not copy link");
+      }
+      if (action === "open") openExternalUrl(record.url);
+      if (action === "revoke") {
+        if (await revokeShareRecord(record)) {
+          toast("Link revoked");
+          renderShareRecents();
+          if (state.shareRecord && state.shareRecord.id === record.id) showShareOptions();
+        }
+      }
+    });
+    els.settingsShareEndpoint.addEventListener("change", saveShareSettings);
+    els.settingsShareEndpoint.addEventListener("blur", saveShareSettings);
+    els.settingsShareToken.addEventListener("change", saveShareSettings);
+    els.settingsShareTest.addEventListener("click", testShareConnection);
     $("#settingsOpenVault").addEventListener("click", openVaultFolder);
     els.vaultPath.addEventListener("click", openVaultFolder);
     els.vaultPath.title = "Open vault folder in Explorer";
@@ -2713,6 +3206,7 @@
       if (item.dataset.action === "open") await openNote(path);
       if (item.dataset.action === "move") openMoveModal(path);
       if (item.dataset.action === "history") openHistoryModal(path);
+      if (item.dataset.action === "share") await openShareModal(path);
       if (item.dataset.action === "reveal") await revealNote(path);
       if (item.dataset.action === "delete") await deleteNote(path);
     });
@@ -2787,6 +3281,10 @@
       const noteModal = $("#noteModal");
       if (confirmModal && !confirmModal.hidden) {
         $("#confirmCancel").click();
+        return;
+      }
+      if (els.shareModal && !els.shareModal.hidden) {
+        closeShareModal();
         return;
       }
       if (noteModal && !noteModal.hidden) {

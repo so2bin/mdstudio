@@ -9,6 +9,8 @@ These files are bundled so MD Studio works offline. Versions are recorded in the
 - **Mermaid 10.9** - MIT - https://mermaid.js.org/
 - **Prism 1.29** - MIT - https://prismjs.com/
 - **Viz.js 2.1.2** - MIT - https://github.com/mdaines/viz.js
+- **d3 7.9.2** - ISC - https://d3js.org/
+- **markmap-lib / markmap-view 0.18.13** - MIT - https://markmap.js.org/
 - **ProseMirror / prosemirror-markdown** - MIT - https://prosemirror.net/
 - **markdown-it** - MIT - https://github.com/markdown-it/markdown-it
 - **Newsreader, Source Sans 3, JetBrains Mono** - SIL Open Font License 1.1 - bundled in `ui/assets/fonts` for offline rendering.

@@ -396,6 +396,37 @@ See also [[quiet-web]].
     );
 
     write_if_missing(
+        &vault.join("essays/mind-map-outline.md"),
+        r#"---
+title: Mapping an essay as a mind map
+tags: essays, markmap
+date: Dec 2, 2026
+---
+# Mapping an essay as a mind map
+
+Drafting starts with the shape of the argument, not the first sentence. A mind map keeps the branches visible while the prose is still provisional.
+
+```markmap
+# The quiet web
+## Why plain text
+- Portable in ten years
+- Diffable in git
+- Readable without an app
+## Where sync fits
+- Immutable revisions
+- S3 or OSS as a destination
+- Conflicts stay visible
+## What to leave out
+- Accounts
+- Feeds
+- Analytics
+```
+
+The map is a sketch, not an outline. Once a branch carries too many children, it is usually two essays wearing one title.
+"#,
+    );
+
+    write_if_missing(
         &vault.join("reading-log/autumn-reading-list.md"),
         r#"---
 title: Autumn reading list

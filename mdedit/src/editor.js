@@ -328,7 +328,7 @@ const codeBlockView = (node, view, getPos) => {
     const params = String(current.attrs.params || "").trim().split(/\s+/)[0];
     return params || "";
   };
-  const isDiagram = () => /^(mermaid|dot|graphviz|gv)$/i.test(language());
+  const isDiagram = () => /^(mermaid|dot|graphviz|gv|markmap)$/i.test(language());
 
   const renderPreview = () => {
     const lang = language();

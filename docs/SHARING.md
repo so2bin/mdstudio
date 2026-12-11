@@ -1,10 +1,10 @@
 # MD Studio Sharing — Top-Level Design
 
-Status: **proposal / design only**  
-Date: 2026-12-08  
+Status: **comparison / background**  
+Date: 2026-12-08 (direction updated 2026-12-11)  
 Scope: share a local Markdown note (vault note or an arbitrary `.md` file on the computer) so it can be opened on a phone or another browser.
 
-> **Direction update:** the chosen product direction is now **file-level cloud sharing**. See [`SHARING-CLOUD.md`](SHARING-CLOUD.md) for the focused architecture. This document remains the comparison of portable HTML, LAN/QR, and cloud modes.
+> **Direction update (2026-12-11):** the chosen share format is **raw Markdown stored in object storage and rendered by a browser reader**, not a portable HTML artifact. The implemented design is in [`SHARING-CLOUD.md`](SHARING-CLOUD.md). Portable HTML remains a useful offline archive/export, but it is no longer the public share format. This document is kept as the comparison of HTML, LAN/QR and cloud modes.
 
 ---
 
@@ -47,6 +47,8 @@ There is no single delivery mechanism that is best for every case. The design sh
 A standalone `.html` file is excellent for archiving and for sending as a file, but mobile chat apps do not always open an HTML attachment in a browser. When the requirement is “scan and read on my phone now”, **LAN link** is the reliable path. When the requirement is “send a link to someone outside my Wi-Fi”, **cloud link** is required.
 
 **Recommended v1: A + B.** Add C later without changing the note format or renderer.
+
+> **Update (2026-12-11):** C was implemented first, but with **Markdown as the stored artifact** and a browser reader on our domain, not with a pre-rendered HTML page. Portable HTML (A) is still a reasonable local export; LAN/QR (B) is deferred. See [`SHARING-CLOUD.md`](SHARING-CLOUD.md).
 
 ---
 
@@ -642,3 +644,5 @@ Build **A + B** first:
 3. **Cloud link** comes after the storage layer, accounts/abuse decisions, and a domain are settled.
 
 This keeps the core product local-first, avoids turning MD Studio into a hosting service prematurely, and still covers the two real sharing intents: **archive/send a file** and **read on a nearby phone**.
+
+> **What actually shipped (2026-12-11):** the cloud link, with Markdown stored in OSS and rendered by a same-origin reader page. The HTML artifact was rejected because its only unique benefit was embedded images, which are deferred anyway; storing Markdown keeps one renderer and one portable file. The image gap is shown as an explicit placeholder. LAN/QR and portable HTML export are still unimplemented.

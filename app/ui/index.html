@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -113,6 +113,7 @@
               <button class="theme-option" data-theme="night" type="button" role="menuitem"><span class="swatch night"></span><span>Night</span><span class="check" data-lucide="check"></span></button>
             </div>
           </div>
+          <button class="icon-btn" id="shareBtn" title="Share to cloud" aria-label="Share note to cloud"><span data-lucide="cloud-upload"></span></button>
           <button class="icon-btn" id="syncBtn" title="Storage status"><span data-lucide="hard-drive"></span></button>
         </div>
       </header>
@@ -211,6 +212,7 @@
     <button class="context-item" data-action="open" type="button" role="menuitem"><span data-lucide="file-text"></span><span>Open</span></button>
     <button class="context-item" data-action="move" type="button" role="menuitem"><span data-lucide="folder"></span><span>Move to folder…</span></button>
     <button class="context-item" data-action="history" type="button" role="menuitem"><span data-lucide="history"></span><span>Version history…</span></button>
+    <button class="context-item" data-action="share" type="button" role="menuitem"><span data-lucide="cloud-upload"></span><span>Share to cloud…</span></button>
     <button class="context-item" data-action="reveal" type="button" role="menuitem"><span data-lucide="folder-search"></span><span>Reveal in Explorer</span></button>
     <div class="menu-rule"></div>
     <button class="context-item danger" data-action="delete" type="button" role="menuitem"><span data-lucide="trash-2"></span><span>Delete note</span></button>
@@ -237,6 +239,48 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="shareModal" hidden>
+    <div class="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="modal-kicker">SHARE TO CLOUD</div>
+      <h2 id="shareTitle">Share this note</h2>
+      <p class="modal-copy" id="shareCopy">The Markdown source is uploaded and rendered at a private link. Editing the local note later does not change the link.</p>
+      <div class="share-note" id="shareNoteTitle">—</div>
+      <div class="share-options" id="shareOptions">
+        <div class="share-field">
+          <span class="share-label">LINK EXPIRES</span>
+          <div class="share-ttls" id="shareTtls" role="group" aria-label="Link expiry">
+            <button type="button" data-ttl="3600">1 hour</button>
+            <button type="button" data-ttl="86400" class="active">24 hours</button>
+            <button type="button" data-ttl="604800">7 days</button>
+          </div>
+        </div>
+        <label class="share-check"><input type="checkbox" id="shareDownload"> Allow downloading the original .md</label>
+        <p class="share-hint" id="shareHint">Images are not uploaded; local image links appear as placeholders.</p>
+        <p class="share-error" id="shareError" hidden></p>
+      </div>
+      <div class="share-result" id="shareResult" hidden>
+        <div class="share-label">LINK READY</div>
+        <div class="share-link-row">
+          <input id="shareUrl" class="modal-input share-url" type="text" readonly aria-label="Share link">
+          <button class="modal-btn" id="shareCopyBtn" type="button">Copy</button>
+        </div>
+        <div class="share-result-meta" id="shareResultMeta"></div>
+        <div class="share-result-actions">
+          <button class="modal-btn" id="shareOpen" type="button">Open page</button>
+          <button class="modal-btn danger-ghost" id="shareRevoke" type="button">Stop sharing</button>
+        </div>
+      </div>
+      <div class="share-recents" id="shareRecents" hidden>
+        <div class="share-label">RECENT LINKS</div>
+        <div class="share-recent-list" id="shareRecentList"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn" id="shareClose" type="button">Close</button>
+        <button class="modal-btn primary" id="shareSubmit" type="button">Create link</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="settingsModal" hidden>
     <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-kicker">SETTINGS</div>
@@ -248,6 +292,19 @@
           <button class="modal-btn" id="settingsOpenVault" type="button">Open folder</button>
           <button class="modal-btn" id="settingsChangeVault" type="button">Change folder…</button>
         </div>
+      </div>
+      <div class="settings-group">
+        <div class="settings-label">CLOUD SHARING</div>
+        <p class="settings-hint">Uploads the Markdown source to your share server and renders it at a private web link. Images stay local.</p>
+        <input id="settingsShareEndpoint" class="modal-input" type="url" placeholder="https://share.example.com" autocomplete="off" spellcheck="false" aria-label="Share server URL">
+        <div class="settings-button-row">
+          <button class="modal-btn" id="settingsShareTest" type="button">Test connection</button>
+          <span class="settings-share-status" id="settingsShareStatus"></span>
+        </div>
+        <details class="settings-advanced">
+          <summary>Upload token (optional)</summary>
+          <input id="settingsShareToken" class="modal-input" type="password" placeholder="Bearer token" autocomplete="off" aria-label="Upload token">
+        </details>
       </div>
       <div class="settings-group">
         <div class="settings-label">READING FONT</div>
@@ -341,8 +398,8 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="vendor/mdedit.js?v=22"></script>
-  <script src="app.js?v=25"></script>
+  <script src="vendor/mdedit.js?v=24"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>
 

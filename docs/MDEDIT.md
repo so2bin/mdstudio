@@ -1,6 +1,6 @@
 # Mdedit: in-place editing in the rendered view
 
-Status: **MVP shipped in v0.3.3**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
+Status: **MVP shipped in v0.4.0**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
 
 ## What ships now
 
@@ -8,7 +8,7 @@ Status: **MVP shipped in v0.3.3**. The editor is a bundled ProseMirror view that
 - Click a paragraph, heading, list item, quote, code block, or image in the reading column and edit in place.
 - Bold, italic, inline code, undo/redo, and standard Markdown block editing shortcuts.
 - Frontmatter is stripped before editing and prepended byte-for-byte on save.
-- Fenced code language is preserved, including `mermaid` and `dot` fences. Code blocks get a highlighted preview with Edit/Copy controls; Mermaid and DOT blocks render a live preview with an Open fullscreen button.
+- Fenced code language is preserved, including `mermaid` and `dot` fences. Code blocks get a highlighted preview with Edit/Copy controls; Mermaid, DOT and markmap blocks render a live preview with an Open fullscreen button.
 - GFM tables parse and serialize back to Markdown pipe tables; slash-menu insertion creates a 3×3 table. In a cell, Enter adds a row and Ctrl/Cmd+Enter inserts a soft line break. Literal `<br>`/`<br/>` inside a cell is converted to a ProseMirror hard break and serialized back as `<br>`. Tables nested in lists and blockquotes keep the surrounding prefix/indentation on every row and do not inject blockquote markers into cells. Cell text before a `<br/>` is no longer duplicated when the cell is reparsed.
 - A slash menu inserts headings, lists, quotes, code blocks, tables, and dividers.
 - Pasted/dropped image files are written to the vault `assets/` folder and inserted as Markdown images. Images have a drag-resize handle and store width as `{width=50%}`; double-clicking an image opens the fullscreen zoom/pan viewer instead of the source popover.
@@ -67,7 +67,7 @@ The editor is not a second source of truth. Each transaction serializes back to 
 
 - Task lists, strikethrough, footnotes, and raw HTML are guarded, not supported.
 - Table alignment markers are normalized away by the Markdown serializer.
-- Mermaid and DOT blocks render as node views; their fullscreen viewer is available from the block header.
+- Mermaid, DOT and markmap blocks render as node views; their fullscreen viewer is available from the block header.
 - Code blocks are editable via an Edit toggle; the read-only preview is syntax-highlighted with Prism.
 - Wiki links remain plain text while editing; Rendered still resolves them.
 - The slash menu covers block creation; there is no block drag handle or selection toolbar yet.
