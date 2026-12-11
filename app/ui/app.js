@@ -1487,6 +1487,8 @@
     svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
     svg.setAttribute("width", String(w));
     svg.setAttribute("height", String(h));
+    svg.style.width = `${w}px`;
+    svg.style.height = `${h}px`;
     return svg;
   };
 
@@ -2014,6 +2016,16 @@
 
   const updateDiagramTransform = () => {
     const d = state.diagram;
+    const viewport = $("#diagramViewport");
+    const target = $("#diagramTransform svg, #diagramTransform img");
+    if (viewport && target) {
+      const baseWidth = parseFloat(target.style.width) || target.getBoundingClientRect().width || 1;
+      const baseHeight = parseFloat(target.style.height) || target.getBoundingClientRect().height || 1;
+      const maxX = Math.max(0, (baseWidth * d.zoom - viewport.clientWidth) / 2);
+      const maxY = Math.max(0, (baseHeight * d.zoom - viewport.clientHeight) / 2);
+      d.panX = Math.max(-maxX, Math.min(maxX, d.panX));
+      d.panY = Math.max(-maxY, Math.min(maxY, d.panY));
+    }
     const transform = $("#diagramTransform");
     if (transform) transform.style.transform = `translate(${d.panX}px, ${d.panY}px) scale(${d.zoom})`;
     const label = $("#diagramZoomReset");
@@ -2056,7 +2068,7 @@
     if (target.classList && target.classList.contains("markmap") && target.dataset.markmapSource) {
       const host = document.createElement("div");
       host.className = "diagram-markmap-host";
-      host.style.width = `${Math.max(640, Math.min(1200, window.innerWidth - 160))}px`;
+      host.style.cssText = "display:flex;align-items:center;justify-content:center;width:100%;height:100%;";
       transform.replaceChildren(host);
       $("#diagramViewerTitle").textContent = title;
       state.diagram.previousFocus = document.activeElement;
@@ -3053,6 +3065,10 @@
   };
 
   const bindUI = () => {
+    document.addEventListener("contextmenu", (event) => {
+      if (event.target.closest("input, textarea, [contenteditable='true'], .CodeMirror")) return;
+      event.preventDefault();
+    });
     const getCurrent = window.__TAURI__ && window.__TAURI__.window
       ? window.__TAURI__.window.getCurrentWindow
       : null;

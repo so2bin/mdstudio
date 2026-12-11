@@ -320,6 +320,8 @@
     svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
     svg.setAttribute("width", String(w));
     svg.setAttribute("height", String(h));
+    svg.style.width = `${w}px`;
+    svg.style.height = `${h}px`;
     return svg;
   };
 
@@ -549,6 +551,15 @@
   };
 
   const updateViewer = () => {
+    const target = transform.querySelector("svg, img");
+    if (target) {
+      const baseWidth = parseFloat(target.style.width) || target.getBoundingClientRect().width || 1;
+      const baseHeight = parseFloat(target.style.height) || target.getBoundingClientRect().height || 1;
+      const maxX = Math.max(0, (baseWidth * viewer.zoom - viewport.clientWidth) / 2);
+      const maxY = Math.max(0, (baseHeight * viewer.zoom - viewport.clientHeight) / 2);
+      viewer.panX = Math.max(-maxX, Math.min(maxX, viewer.panX));
+      viewer.panY = Math.max(-maxY, Math.min(maxY, viewer.panY));
+    }
     transform.style.transform = `translate(${viewer.panX}px, ${viewer.panY}px) scale(${viewer.zoom})`;
     const label = $("#diagramZoomReset");
     if (label) label.textContent = `${Math.round(viewer.zoom * 100)}%`;
@@ -572,7 +583,7 @@
     if (svg.classList && svg.classList.contains("markmap") && svg.dataset.markmapSource) {
       const host = document.createElement("div");
       host.className = "viewer-markmap-host";
-      host.style.width = `${Math.max(640, Math.min(1200, window.innerWidth - 120))}px`;
+      host.style.cssText = "display:flex;align-items:center;justify-content:center;width:100%;height:100%;";
       transform.replaceChildren(host);
       $("#diagramViewerTitle").textContent = title;
       viewer.previousFocus = document.activeElement;
