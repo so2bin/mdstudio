@@ -80,10 +80,6 @@
     floatingOutline: $("#floatingOutline"),
     leftResizer: $("#leftResizer"),
     rightResizer: $("#rightResizer"),
-    backlinks: $("#backlinks"),
-    backlinkCount: $("#backlinkCount"),
-    diagramLang: $("#diagramLang"),
-    diagramSource: $("#diagramSource"),
     lineCol: $("#lineCol"),
     wordCount: $("#wordCount"),
     readTime: $("#readTime"),
@@ -1014,7 +1010,6 @@
       renderDocMeta();
       setSaveState("Saved locally");
       state.backlinkToken++;
-      loadBacklinks(path, state.backlinkToken);
       if (state.mode === "source") {
         renderOutlineFromContent();
       } else if (state.mode === "mdedit") {
@@ -1051,9 +1046,6 @@
     renderCrumbs();
     renderDocMeta();
     setSaveState("Temporary file");
-    if (els.backlinks) {
-      els.backlinks.innerHTML = '<div class="backlinks-empty">Temporary file — not part of this vault.</div>';
-    }
     state.backlinkToken++;
     if (state.mode === "source") {
       renderOutlineFromContent();
@@ -1282,7 +1274,6 @@
     wrapImages();
     decorateWikiLinks();
     decorateHeadings();
-    renderDiagramInspector();
     await decorateDiagrams(token);
     if (token !== state.renderToken) return;
     decorateCodeBlocks();
@@ -1356,18 +1347,6 @@
         closeOutline();
       });
     });
-  };
-
-  const renderDiagramInspector = () => {
-    const match = /```(mermaid|dot|graphviz|gv|markmap)\s*\n([\s\S]*?)```/i.exec(state.content);
-    if (!match) {
-      els.diagramLang.textContent = "—";
-      els.diagramSource.textContent = "No diagram in this note.";
-      return;
-    }
-    const lang = match[1].toLowerCase() === "gv" ? "graphviz" : match[1].toLowerCase();
-    els.diagramLang.textContent = lang;
-    els.diagramSource.textContent = match[2].trim();
   };
 
   const MARKMAP_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17becf"];
@@ -1775,33 +1754,6 @@
     requestAnimationFrame(positionChrome);
     if (mode !== "source") animateView();
   };
-
-  const loadBacklinks = async (path, token) => {
-    try {
-      const links = await invoke("backlinks", { path });
-      if (token !== state.backlinkToken) return;
-      els.backlinkCount.textContent = links.length;
-      if (!links.length) {
-        els.backlinks.innerHTML = `<div class="no-backlinks">No backlinks yet.</div>`;
-        return;
-      }
-      els.backlinks.innerHTML = links.map((link) => `
-        <button class="backlink" data-path="${escapeHtml(link.path)}">
-          <span class="backlink-title">${escapeHtml(link.title)}</span>
-          <span class="backlink-excerpt">${escapeHtml(link.excerpt)}</span>
-        </button>
-      `).join("");
-      $$(".backlink", els.backlinks).forEach((btn) => {
-        btn.addEventListener("click", () => openNote(btn.dataset.path));
-      });
-    } catch {
-      els.backlinks.innerHTML = `<div class="no-backlinks">Backlinks unavailable.</div>`;
-    }
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* width drag                                                         */
-  /* ------------------------------------------------------------------ */
 
   const contentWidth = () => {
     const style = getComputedStyle(els.previewPane);
@@ -2408,8 +2360,6 @@
     els.rendered.innerHTML = `<div class="empty">This folder has no Markdown notes.<small>Create a note or add a folder.</small></div>`;
     els.docMeta.innerHTML = "";
     els.outline.innerHTML = `<div class="no-backlinks">No headings</div>`;
-    els.backlinks.innerHTML = `<div class="no-backlinks">No backlinks yet.</div>`;
-    els.diagramSource.textContent = "No diagram in this note.";
   };
 
   const openVaultPicker = async () => {
@@ -3197,12 +3147,25 @@
       els.floatingOutline.hidden = !state.outlineOpen;
       els.outlineToggle.setAttribute("aria-expanded", String(state.outlineOpen));
       positionOutlineChrome();
+      if (state.outlineOpen) {
+        requestAnimationFrame(() => {
+          const first = $("#outline a, #outline button") || $("#outlineClose");
+          if (first) first.focus();
+        });
+      }
     });
     $("#outlineClose").addEventListener("click", closeOutline);
-    document.addEventListener("click", (event) => {
+    els.floatingOutline.addEventListener("focusout", (event) => {
       if (!state.outlineOpen) return;
-      if (!event.target.closest("#floatingOutline, #outlineToggle")) closeOutline();
+      const next = event.relatedTarget;
+      if (next && (els.floatingOutline.contains(next) || els.outlineToggle.contains(next))) return;
+      closeOutline();
     });
+    document.addEventListener("pointerdown", (event) => {
+      if (!state.outlineOpen) return;
+      if (event.target.closest("#floatingOutline, #outlineToggle")) return;
+      closeOutline();
+    }, true);
     $("#toggleLeft").addEventListener("click", () => {
       state.leftCollapsed = !state.leftCollapsed;
       applySidebarState();

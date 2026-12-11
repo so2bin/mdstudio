@@ -57,7 +57,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.4.5](https://github.com/so2bin/mdstudio/releases/tag/v0.4.5). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.4.6](https://github.com/so2bin/mdstudio/releases/tag/v0.4.6). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 
 
