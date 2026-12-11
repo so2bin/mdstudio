@@ -2260,3 +2260,14 @@ button:active { transform: translateY(1px); }
 
 .file-assoc-row { margin-top: 10px; align-items: center; }
 .file-assoc-row .settings-share-status { margin-left: 2px; }
+
+.markmap-note {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: .86em;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.35;
+  opacity: .9;
+}

@@ -386,3 +386,14 @@ body.share-modal-open {
   .share-page .code-block pre { padding: 14px; }
   .share-foot-right { margin-left: 0; }
 }
+
+.markmap-note {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: .86em;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.35;
+  opacity: .9;
+}

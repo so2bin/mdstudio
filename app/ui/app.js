@@ -1370,7 +1370,7 @@
     els.diagramSource.textContent = match[2].trim();
   };
 
-  const MARKMAP_COLORS = ["#2f6f62", "#b8802f", "#4a6d7a", "#7c6a44", "#8a5a3c", "#5c6f4a"];
+  const MARKMAP_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17becf"];
 
   let markmapModules = null;
   const loadScript = (src) => new Promise((resolve, reject) => {
@@ -1407,7 +1407,7 @@
   };
 
   const MARKMAP_THEME = [
-    "--markmap-font: 400 14px/19px var(--reading-font, sans-serif)",
+    "--markmap-font: 400 14px/1.45 'Segoe UI', 'Microsoft YaHei', sans-serif",
     "--markmap-text-color: var(--ink, #1e1c19)",
     "--markmap-a-color: var(--teal, #2f6f62)",
     "--markmap-a-hover-color: var(--teal, #2f6f62)",
@@ -1436,21 +1436,16 @@
 
   const prepareMarkmapSource = (source) => {
     const lines = String(source || "").split(/\r?\n/);
-    let headingLevel = 0;
-    let lastHeading = -1;
+    let currentNode = -1;
     for (let i = 0; i < lines.length; i++) {
-      const heading = /^(#{1,6})\s+/.exec(lines[i]);
-      if (heading) {
-        headingLevel = heading[1].length;
-        lastHeading = i;
+      if (/^\s*(?:#{1,6}\s+|[-+*]\s+|\d+\.\s+)/.test(lines[i])) {
+        currentNode = i;
         continue;
       }
       const quoted = /^(\s*)>\s?(.*)$/.exec(lines[i]);
       if (!quoted) continue;
-      if (headingLevel <= 1 && lastHeading >= 0) {
-        lines[lastHeading] += `<br><em>${escapeHtml(quoted[2])}</em>`;
-      } else {
-        lines[i] = `${quoted[1]}- ${quoted[2]}`;
+      if (currentNode >= 0) {
+        lines[currentNode] += `<br><span class="markmap-note">${escapeHtml(quoted[2])}</span>`;
       }
     }
     return lines.join("\n");

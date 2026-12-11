@@ -25,7 +25,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 - **Scrolling** — both the source editor and rendered view are independently scrollable, including long documents; the reading-width handle stays fixed at the viewport edge.
 - **Floating page panel** — a page-level **Outline** button opens a floating panel with clickable headings plus the old backlinks and diagram-source details, so the right rail no longer takes reading space.
 - **Syntax-highlighted code** — fenced `javascript`, `typescript`, `rust`, `python`, `bash`, `toml`, `yaml`, `json`, `sql`, `go`, `java`, `c/cpp`, `diff`, and more are highlighted with Prism. Every block has a language label and a copy button.
-- **Mermaid, Graphviz and markmap** — ````mermaid`, ````dot` and ````markmap` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer. Mind maps use the `#` heading / nested list structure from markmap, support click-to-collapse nodes, and render `> quoted reference` lines as italic text on the current heading.
+- **Mermaid, Graphviz and markmap** — ````mermaid`, ````dot` and ````markmap` fenced blocks render inline, with a diagram-source panel in the inspector and a fullscreen zoom/pan viewer. Mind maps use the `#` heading / nested list structure from markmap, support click-to-collapse nodes, use the vivid markmap palette, and render `> quoted reference` lines as muted italic subtext beneath the current node label.
 - **Open local files** — drag a `.md` file into the window or use **Add “Open with MD Studio”** in Settings to add the app to the Windows Open-with/right-click menu. Command-line `"MD Studio.exe" note.md` opens a temporary copy outside the vault.
 - **Cloud sharing (Markdown source)** — the toolbar **Share** button uploads the note’s Markdown to your share server, stores it in Aliyun OSS (or a local folder) and returns a private link such as `https://share.example.com/s/8f3c…`. The browser reader uses the same typography, Prism code blocks, Mermaid, Graphviz and markmap as the desktop. Links expire after 1 hour / 24 hours / 7 days, can be revoked, and optionally expose the original `.md` for download. Local images are not uploaded and appear as explicit placeholders. Setup: [`server/README.md`](server/README.md); design: [`docs/SHARING-CLOUD.md`](docs/SHARING-CLOUD.md).
 - **Wiki links and backlinks** — `[[note-name]]` links open another note; the inspector lists incoming links.
@@ -57,7 +57,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 ## Download
 
-Windows x64 portable build: [MD Studio v0.4.2](https://github.com/so2bin/mdstudio/releases/tag/v0.4.2). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
+Windows x64 portable build: [MD Studio v0.4.3](https://github.com/so2bin/mdstudio/releases/tag/v0.4.3). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
 
 
