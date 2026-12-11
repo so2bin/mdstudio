@@ -1,0 +1,62 @@
+# MD Studio Android Preview
+
+This is a **phone experience build** of the current MD Studio web UI, packaged as a lightweight Android WebView APK.
+
+It is intentionally a preview, not the final native Android port:
+
+- It bundles the same `app/ui` assets as the desktop app.
+- It uses the app's built-in browser mock vault, so you can try:
+  - Rendered reading
+  - Source editing
+  - Mdedit
+  - Markmap / Mermaid / Graphviz
+  - Search, outline, themes, settings
+- It does **not** yet access the Android filesystem, register as a Markdown handler, or connect to the desktop vault/share service.
+- Cloud share creation requires a configured share endpoint; the preview starts with the sample vault.
+
+## APK
+
+The built artifact is:
+
+```text
+dist/MD-Studio-Android-Preview-0.4.7.apk
+```
+
+Install it on Android 6.0+ (API 23+). The APK is signed with a local debug key, so Android will ask you to allow installs from the file manager/browser you use.
+
+## Mobile layout
+
+`mobile.css` adapts the desktop workspace:
+
+- no desktop titlebar/window controls
+- compact top bar
+- library becomes a slide-in drawer
+- reading view, Mdedit, and split mode stack vertically
+- narrower paper margins
+- mobile modals/settings/search
+- safe-area padding for notched phones
+
+`mobile.js` adds the drawer backdrop and closes the drawer after selecting a note.
+
+## Build
+
+Build tools are not committed. The APK was produced manually with:
+
+- JDK 17
+- Android SDK Platform 35 (`android.jar`)
+- Android Build Tools 35 (`aapt2`, `d8`, `zipalign`, `apksigner`)
+- Android assets copied from `../app/ui` plus `mobile.css` / `mobile.js`
+
+The APK uses `com.mdstudio.preview` and version `0.4.7-android-preview`.
+
+## Limitations / next step
+
+The next Android milestone should be a real Tauri Android build (or a WebView bridge) with:
+
+- SAF document picker / file access
+- Markdown intent filters
+- local vault persistence
+- share-service upload
+- Android share sheet
+
+This preview is for evaluating the visual and interaction direction on a real phone.
