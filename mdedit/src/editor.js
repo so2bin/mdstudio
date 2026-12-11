@@ -342,9 +342,10 @@ const codeBlockView = (node, view, getPos) => {
     if (isDiagram() && editorOptions.renderDiagram) {
       const token = ++renderToken;
       editorOptions.renderDiagram(source, lang)
-        .then((svg) => {
+        .then((result) => {
           if (token !== renderToken) return;
-          preview.innerHTML = svg || "";
+          if (result && result.nodeType) preview.replaceChildren(result);
+          else preview.innerHTML = result || "";
         })
         .catch((err) => {
           if (token !== renderToken) return;

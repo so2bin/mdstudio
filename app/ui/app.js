@@ -1434,52 +1434,65 @@
     (node.children || []).forEach(sanitizeMarkmapTree);
   };
 
-  const renderMarkmapSvg = async (source, width) => {
-    const mm = await ensureMarkmap();
-    const host = document.createElement("div");
-    host.setAttribute("aria-hidden", "true");
-    host.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;height:1600px;pointer-events:none;`;
-    document.body.appendChild(host);
-    try {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("class", "markmap");
-      svg.setAttribute("width", String(width));
-      svg.setAttribute("height", "1600");
-      svg.setAttribute("style", MARKMAP_THEME);
-      host.appendChild(svg);
-      const { root } = new mm.Transformer().transform(source);
-      sanitizeMarkmapTree(root);
-      const options = mm.deriveOptions({
-        color: MARKMAP_COLORS,
-        colorFreezeLevel: 2,
-        spacingHorizontal: 72,
-        spacingVertical: 10,
-        paddingX: 12,
-        nodeMinHeight: 18,
-        maxWidth: 260,
-      });
-      const view = mm.Markmap.create(svg, { ...options, duration: 0, autoFit: false });
-      await view.setData(root);
-      // The first pass measures node text before the browser has flushed the
-      // foreignObject layout; a second pass uses the real widths.
-      await view.renderData();
-      const group = svg.querySelector("g");
-      if (!group) throw new Error("The mind map produced no content");
-      const svgRect = svg.getBoundingClientRect();
-      const box = group.getBoundingClientRect();
-      if (!box.width || !box.height) throw new Error("The mind map could not be measured");
-      const pad = 12;
-      const x = box.left - svgRect.left - pad;
-      const y = box.top - svgRect.top - pad;
-      const w = Math.ceil(box.width + pad * 2);
-      const h = Math.ceil(box.height + pad * 2);
-      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
-      svg.setAttribute("width", String(w));
-      svg.setAttribute("height", String(h));
-      return svg.outerHTML;
-    } finally {
-      host.remove();
+  const prepareMarkmapSource = (source) => {
+    const lines = String(source || "").split(/\r?\n/);
+    let headingLevel = 0;
+    let lastHeading = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const heading = /^(#{1,6})\s+/.exec(lines[i]);
+      if (heading) {
+        headingLevel = heading[1].length;
+        lastHeading = i;
+        continue;
+      }
+      const quoted = /^(\s*)>\s?(.*)$/.exec(lines[i]);
+      if (!quoted) continue;
+      if (headingLevel <= 1 && lastHeading >= 0) {
+        lines[lastHeading] += `<br><em>${escapeHtml(quoted[2])}</em>`;
+      } else {
+        lines[i] = `${quoted[1]}- ${quoted[2]}`;
+      }
     }
+    return lines.join("\n");
+  };
+
+  const mountMarkmap = async (container, source, width) => {
+    const mm = await ensureMarkmap();
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "markmap markmap-live");
+    svg.setAttribute("width", String(Math.max(300, width)));
+    svg.setAttribute("height", "1200");
+    svg.setAttribute("style", MARKMAP_THEME);
+    svg.dataset.markmapSource = String(source || "");
+    container.replaceChildren(svg);
+    const { root } = new mm.Transformer().transform(prepareMarkmapSource(source));
+    sanitizeMarkmapTree(root);
+    const options = mm.deriveOptions({
+      color: MARKMAP_COLORS,
+      colorFreezeLevel: 2,
+      spacingHorizontal: 72,
+      spacingVertical: 10,
+      paddingX: 12,
+      nodeMinHeight: 18,
+      maxWidth: 260,
+    });
+    const view = mm.Markmap.create(svg, { ...options, duration: 0, autoFit: false });
+    await view.setData(root);
+    await view.renderData();
+    const group = svg.querySelector("g");
+    if (!group) throw new Error("The mind map produced no content");
+    const svgRect = svg.getBoundingClientRect();
+    const box = group.getBoundingClientRect();
+    if (!box.width || !box.height) throw new Error("The mind map could not be measured");
+    const pad = 12;
+    const x = box.left - svgRect.left - pad;
+    const y = box.top - svgRect.top - pad;
+    const w = Math.ceil(box.width + pad * 2);
+    const h = Math.ceil(box.height + pad * 2);
+    svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    return svg;
   };
 
   const decorateDiagrams = async (token) => {
@@ -1521,9 +1534,8 @@
           });
         } else if (lang === "markmap") {
           const width = Math.max(320, Math.min(880, (canvas.clientWidth || 720) - 30));
-          const svg = await renderMarkmapSvg(source, width);
           if (token !== state.renderToken) return;
-          canvas.innerHTML = svg;
+          await mountMarkmap(canvas, source, width);
         } else {
           const viz = new Viz();
           const svg = await viz.renderString(source, { engine: "dot" });
@@ -1617,7 +1629,17 @@
       });
     }
     if (lang === "markmap") {
-      return renderMarkmapSvg(source, 720);
+      const holder = document.createElement("div");
+      holder.style.cssText = "position:fixed;left:-100000px;top:0;width:720px;height:1200px;pointer-events:none;";
+      document.body.appendChild(holder);
+      try {
+        await mountMarkmap(holder, source, 720);
+      } finally {
+        holder.remove();
+        holder.removeAttribute("style");
+        holder.className = "mdedit-markmap-live";
+      }
+      return holder;
     }
     const viz = new Viz();
     const svg = await viz.renderString(source, { engine: "dot" });
@@ -2036,6 +2058,24 @@
     const modal = $("#diagramModal");
     const transform = $("#diagramTransform");
     if (!modal || !transform || !target) return;
+    if (target.classList && target.classList.contains("markmap") && target.dataset.markmapSource) {
+      const host = document.createElement("div");
+      host.className = "diagram-markmap-host";
+      host.style.width = `${Math.max(640, Math.min(1200, window.innerWidth - 160))}px`;
+      transform.replaceChildren(host);
+      $("#diagramViewerTitle").textContent = title;
+      state.diagram.previousFocus = document.activeElement;
+      modal.hidden = false;
+      mountMarkmap(host, target.dataset.markmapSource, Math.max(640, Math.min(1200, window.innerWidth - 160)))
+        .then(() => {
+          fitDiagram();
+          $("#diagramClose").focus();
+        })
+        .catch(() => {
+          closeDiagramViewer();
+        });
+      return;
+    }
     const isImage = target.tagName.toLowerCase() === "img";
     const viewBox = !isImage && target.viewBox ? target.viewBox.baseVal : null;
     const rect = target.getBoundingClientRect();
