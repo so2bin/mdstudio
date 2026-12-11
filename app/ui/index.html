@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=42">
+  <link rel="stylesheet" href="styles.css?v=44">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -332,6 +332,11 @@
         <div class="app-info-row"><span>Build time</span><strong id="appBuild">—</strong></div>
         <div class="app-info-row"><span>Released</span><strong id="appReleased">—</strong></div>
         <a class="app-repo" id="appRepo" href="https://github.com/so2bin/mdstudio">github.com/so2bin/mdstudio</a>
+        <div class="settings-button-row file-assoc-row">
+          <button class="modal-btn" id="settingsRegisterFile" type="button">Add “Open with MD Studio”</button>
+          <span class="settings-share-status" id="settingsRegisterStatus"></span>
+        </div>
+        <p class="settings-hint">Adds MD Studio to the Windows “Open with” list and the .md right-click menu. It does not change your default Markdown app.</p>
       </div>
       <div class="modal-actions">
         <button class="modal-btn primary" id="settingsClose" type="button">Done</button>
@@ -398,8 +403,8 @@
   <script src="vendor/prism/prism-docker.min.js"></script>
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
-  <script src="vendor/mdedit.js?v=24"></script>
-  <script src="app.js?v=42"></script>
+  <script src="vendor/mdedit.js?v=25"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>
 

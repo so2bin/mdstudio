@@ -3,7 +3,7 @@ import { EditorView } from "prosemirror-view";
 import { history, undo, redo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import { wrapInList } from "prosemirror-schema-list";
+import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import { Fragment, Schema } from "prosemirror-model";
 import MarkdownIt from "markdown-it";
 import {
@@ -177,6 +177,9 @@ const createState = (doc) =>
         ],
       }),
       keymap({
+        "Enter": splitListItem(schema.nodes.list_item),
+        "Tab": sinkListItem(schema.nodes.list_item),
+        "Shift-Tab": liftListItem(schema.nodes.list_item),
         "Mod-z": undo,
         "Shift-Mod-z": redo,
         "Mod-y": redo,

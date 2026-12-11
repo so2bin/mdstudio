@@ -555,7 +555,7 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
   line-height: 1.24;
 }
 .rendered p {
-  margin: 0 0 20px;
+  margin: 0 0 15px;
   color: var(--ink-soft);
   font-family: var(--reading-font);
   font-size: var(--reading-size);
@@ -563,6 +563,7 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
   line-height: 1.62;
   letter-spacing: .05px;
 }
+.rendered p:empty { display: none; }
 .rendered p strong { color: var(--ink); font-weight: 600; }
 .rendered a { color: var(--teal); text-decoration: underline; text-decoration-color: rgba(47,111,98,.32); text-underline-offset: 3px; }
 .rendered a:hover { text-decoration-color: var(--teal); }
@@ -1569,7 +1570,8 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
   caret-color: var(--teal);
 }
 .mdedit-prosemirror > * { max-width: 100%; }
-.mdedit-prosemirror p { margin: 0 0 20px; }
+.mdedit-prosemirror p { margin: 0 0 15px; }
+.mdedit-prosemirror p:empty { margin: 0; min-height: 1.45em; }
 .mdedit-prosemirror h1,
 .mdedit-prosemirror h2,
 .mdedit-prosemirror h3 {
@@ -2255,3 +2257,6 @@ button:active { transform: translateY(1px); }
 }
 .share-recent-actions button:hover { background: var(--paper-high); color: var(--ink); }
 .share-recent-actions .lucide { width: 12px; height: 12px; }
+
+.file-assoc-row { margin-top: 10px; align-items: center; }
+.file-assoc-row .settings-share-status { margin-left: 2px; }

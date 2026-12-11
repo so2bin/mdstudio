@@ -6,10 +6,11 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 struct AppState {
     vault: Mutex<Option<PathBuf>>,
+    startup_file: Mutex<Option<PathBuf>>,
 }
 
 #[derive(Serialize, Clone)]
@@ -28,6 +29,15 @@ struct VaultInfo {
     name: String,
     notes: Vec<NoteMeta>,
     folders: Vec<String>,
+}
+
+#[derive(Serialize, Clone)]
+struct ExternalNote {
+    path: String,
+    title: String,
+    tags: Vec<String>,
+    modified: u64,
+    content: String,
 }
 
 #[derive(Serialize)]
@@ -744,7 +754,7 @@ fn app_info() -> AppInfo {
         build_unix: option_env!("MDSTUDIO_BUILD_UNIX")
             .and_then(|value| value.parse().ok())
             .unwrap_or(0),
-        release_date: "2026-12-08".to_string(),
+        release_date: "2026-12-11".to_string(),
         repository: "https://github.com/so2bin/mdstudio".to_string(),
     }
 }
@@ -778,6 +788,138 @@ fn reveal_note(state: State<'_, AppState>, path: String) -> Result<(), String> {
         .arg(target.parent().unwrap_or(&target))
         .spawn();
     result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+fn external_path(path: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(path);
+    let canonical = path.canonicalize().map_err(|_| "File does not exist".to_string())?;
+    if !canonical.is_file() {
+        return Err("Not a file".into());
+    }
+    let ext = canonical.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if ext != "md" && ext != "markdown" {
+        return Err("Only Markdown files can be opened".into());
+    }
+    Ok(canonical)
+}
+
+fn read_external(path: &Path) -> Result<ExternalNote, String> {
+    let metadata = fs::metadata(path).map_err(|e| e.to_string())?;
+    if metadata.len() > 5 * 1024 * 1024 {
+        return Err("Markdown file is too large (max 5 MB)".into());
+    }
+    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content).to_string();
+    let (tags, body) = parse_frontmatter(&content);
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled");
+    let title = first_heading(&body, stem);
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Ok(ExternalNote {
+        path: path.to_string_lossy().replace('\\', "/"),
+        title,
+        tags,
+        modified,
+        content,
+    })
+}
+
+#[tauri::command]
+fn read_external_note(path: String) -> Result<ExternalNote, String> {
+    let path = external_path(&path)?;
+    read_external(&path)
+}
+
+#[tauri::command]
+fn save_external_note(path: String, content: String) -> Result<ExternalNote, String> {
+    let path = external_path(&path)?;
+    fs::write(&path, content.as_bytes()).map_err(|e| e.to_string())?;
+    read_external(&path)
+}
+
+#[tauri::command]
+fn take_startup_file(state: State<'_, AppState>) -> Option<String> {
+    let mut slot = state.startup_file.lock().ok()?;
+    slot.take().map(|path| path.to_string_lossy().replace('\\', "/"))
+}
+
+fn reg_add(key: &str, name: Option<&str>, data: &str, kind: Option<&str>) -> Result<(), String> {
+    let mut command = std::process::Command::new("reg.exe");
+    command.args(["add", key]);
+    if let Some(name) = name {
+        command.args(["/v", name]);
+    } else {
+        command.arg("/ve");
+    }
+    command.args(["/d", data, "/f"]);
+    if let Some(kind) = kind {
+        command.args(["/t", kind]);
+    }
+    let output = command.output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
+}
+
+fn reg_delete(key: &str) -> Result<(), String> {
+    let output = std::process::Command::new("reg.exe")
+        .args(["delete", key, "/f"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
+}
+
+#[tauri::command]
+fn register_file_associations() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_text = exe.to_string_lossy().to_string();
+    let command = format!("\"{exe_text}\" \"%1\"");
+    let classes = "HKCU\\Software\\Classes";
+    let prog = format!("{classes}\\MDStudio.md");
+    let app = format!("{classes}\\Applications\\MD Studio.exe");
+
+    reg_add(&format!("{classes}\\.md\\OpenWithProgids"), Some("MDStudio.md"), "", Some("REG_NONE"))?;
+    reg_add(&format!("{classes}\\.markdown\\OpenWithProgids"), Some("MDStudio.md"), "", Some("REG_NONE"))?;
+    reg_add(&prog, None, "Markdown Document", None)?;
+    reg_add(&format!("{prog}\\DefaultIcon"), None, &format!("\"{exe_text}\",0"), None)?;
+    reg_add(&format!("{prog}\\shell\\open\\command"), None, &command, None)?;
+    reg_add(&app, None, "MD Studio", None)?;
+    reg_add(&format!("{app}\\FriendlyAppName"), None, "MD Studio", None)?;
+    reg_add(&format!("{app}\\shell\\open\\command"), None, &command, None)?;
+    reg_add(&format!("{app}\\SupportedTypes"), None, "", None)?;
+    reg_add(&format!("{app}\\SupportedTypes"), Some(".md"), "", None)?;
+    reg_add(&format!("{app}\\SupportedTypes"), Some(".markdown"), "", None)?;
+
+    for ext in [".md", ".markdown"] {
+        let menu = format!("{classes}\\SystemFileAssociations\\{ext}\\shell\\Open with MD Studio");
+        reg_add(&menu, None, "Open with MD Studio", None)?;
+        reg_add(&format!("{menu}\\command"), None, &command, None)?;
+    }
+    Ok(exe_text)
+}
+
+#[tauri::command]
+fn unregister_file_associations() -> Result<(), String> {
+    let classes = "HKCU\\Software\\Classes";
+    let _ = reg_delete(&format!("{classes}\\MDStudio.md"));
+    let _ = reg_delete(&format!("{classes}\\Applications\\MD Studio.exe"));
+    for ext in [".md", ".markdown"] {
+        let _ = reg_delete(&format!("{classes}\\SystemFileAssociations\\{ext}\\shell\\Open with MD Studio"));
+        let _ = std::process::Command::new("reg.exe")
+            .args(["delete", &format!("{classes}\\{ext}\\OpenWithProgids"), "/v", "MDStudio.md", "/f"])
+            .output();
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1018,8 +1160,26 @@ fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), S
 }
 
 fn main() {
+    let startup_file = std::env::args().skip(1).find_map(|arg| {
+        let path = PathBuf::from(arg);
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        (path.is_file() && (ext == "md" || ext == "markdown")).then_some(path)
+    });
     tauri::Builder::default()
-        .manage(AppState { vault: Mutex::new(None) })
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let path = argv.iter().skip(1).find(|arg| {
+                let value = Path::new(arg);
+                value
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"))
+                    .unwrap_or(false)
+            });
+            if let Some(path) = path {
+                let _ = app.emit("open-external-file", path.clone());
+            }
+        }))
+        .manage(AppState { vault: Mutex::new(None), startup_file: Mutex::new(startup_file) })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             set_window_theme,
@@ -1043,7 +1203,12 @@ fn main() {
             open_external,
             app_info,
             open_vault_folder,
-            reveal_note
+            reveal_note,
+            read_external_note,
+            save_external_note,
+            take_startup_file,
+            register_file_associations,
+            unregister_file_associations
         ])
         .run(tauri::generate_context!())
         .expect("error while running MD Studio");

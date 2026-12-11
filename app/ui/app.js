@@ -851,6 +851,11 @@
       els.crumbs.innerHTML = `<span class="current">No note selected</span>`;
       return;
     }
+    if (state.current.external) {
+      const name = state.current.path.split(/[\\/]/).pop() || state.current.title;
+      els.crumbs.innerHTML = `<span class="crumb">External</span><span class="sep">›</span><span class="crumb current">${escapeHtml(name)}</span>`;
+      return;
+    }
     const parts = state.current.path.split("/");
     const folderParts = parts.slice(0, -1);
     const out = [`<span class="crumb">${escapeHtml(state.vault && state.vault.name ? state.vault.name : "Personal")}</span>`];
@@ -950,6 +955,15 @@
     state.saving = true;
     setSaveState("Saving…");
     try {
+      if (state.current.external) {
+        const meta = await invoke("save_external_note", { path: state.current.path, content: state.content });
+        state.current = { ...state.current, ...meta, external: true };
+        state.dirty = false;
+        setSaveState("Saved to file");
+        renderCrumbs();
+        renderDocMeta();
+        return true;
+      }
       const meta = await invoke("save_note", { path: state.current.path, content: state.content });
       state.current = { ...state.current, ...meta };
       const idx = state.notes.findIndex((n) => n.path === meta.path);
@@ -1014,6 +1028,88 @@
       setSaveState("Open failed", false);
       toast(`Could not open note: ${err}`);
     }
+  };
+
+  const openExternalContent = async (name, content, path = name) => {
+    if (!(await ensureSaved())) return;
+    const titleLine = String(content || "").split(/\r?\n/).find((line) => /^#\s+/.test(line));
+    const title = titleLine ? titleLine.replace(/^#\s+/, "").trim() : name.replace(/\.(md|markdown)$/i, "");
+    state.current = {
+      path,
+      title: title || name,
+      tags: [],
+      modified: Math.floor(Date.now() / 1000),
+      external: true,
+      folder: "",
+    };
+    state.content = content;
+    state.dirty = false;
+    state.selectedFolder = "";
+    setEditorContent(content);
+    renderSidebar();
+    renderRecent();
+    renderCrumbs();
+    renderDocMeta();
+    setSaveState("Temporary file");
+    if (els.backlinks) {
+      els.backlinks.innerHTML = '<div class="backlinks-empty">Temporary file — not part of this vault.</div>';
+    }
+    state.backlinkToken++;
+    if (state.mode === "source") {
+      renderOutlineFromContent();
+    } else if (state.mode === "mdedit") {
+      destroyMdedit(false);
+      if (!mountMdedit(content)) await setMode("rendered");
+      else renderOutlineFromContent();
+    } else {
+      await renderPreview();
+    }
+  };
+
+  const openExternalFile = async (path) => {
+    if (!path) return;
+    try {
+      const note = await invoke("read_external_note", { path });
+      await openExternalContent(note.title || path.split(/[\\/]/).pop(), note.content, note.path);
+      toast("Opened temporary file");
+    } catch (err) {
+      toast(`Could not open Markdown file: ${err}`);
+    }
+  };
+
+  const setupExternalDrop = () => {
+    const webview = window.__TAURI__ && window.__TAURI__.webview
+      ? window.__TAURI__.webview.getCurrentWebview()
+      : null;
+    if (webview && webview.onDragDropEvent) {
+      webview.onDragDropEvent((event) => {
+        const payload = event.payload || {};
+        if (payload.type !== "drop") return;
+        const path = (payload.paths || []).find((item) => /\.(md|markdown)$/i.test(item));
+        if (path) openExternalFile(path);
+      });
+    } else if (window.__TAURI__ && window.__TAURI__.event) {
+      window.__TAURI__.event.listen("tauri://drag-drop", (event) => {
+        const path = (event.payload && event.payload.paths || []).find((item) => /\.(md|markdown)$/i.test(item));
+        if (path) openExternalFile(path);
+      });
+    }
+    document.addEventListener("dragover", (event) => {
+      if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes("Files")) {
+        event.preventDefault();
+      }
+    });
+    document.addEventListener("drop", async (event) => {
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file || !/\.(md|markdown)$/i.test(file.name)) return;
+      event.preventDefault();
+      try {
+        await openExternalContent(file.name, await file.text());
+        toast("Opened temporary file");
+      } catch (err) {
+        toast(`Could not open Markdown file: ${err}`);
+      }
+    });
   };
 
   const renderDocMeta = () => {
@@ -2007,6 +2103,22 @@
     }
     els.emojiMenu.hidden = true;
     els.emojiBtn.setAttribute("aria-expanded", "false");
+  };
+
+  const registerFileHandler = async () => {
+    const status = $("#settingsRegisterStatus");
+    if (!status) return;
+    status.textContent = "Registering…";
+    status.className = "settings-share-status";
+    try {
+      await invoke("register_file_associations");
+      status.textContent = "Registered — right-click a .md file";
+      status.className = "settings-share-status ok";
+      toast("Added MD Studio to Windows “Open with”");
+    } catch (err) {
+      status.textContent = `Could not register: ${err}`;
+      status.className = "settings-share-status bad";
+    }
   };
 
   const loadAppInfo = async () => {
@@ -3101,6 +3213,7 @@
     els.settingsShareToken.addEventListener("change", saveShareSettings);
     els.settingsShareTest.addEventListener("click", testShareConnection);
     $("#settingsOpenVault").addEventListener("click", openVaultFolder);
+    $("#settingsRegisterFile").addEventListener("click", registerFileHandler);
     els.vaultPath.addEventListener("click", openVaultFolder);
     els.vaultPath.title = "Open vault folder in Explorer";
     $("#openVaultFolderBtn").addEventListener("click", () => {
@@ -3335,11 +3448,20 @@
     initMermaid();
     applyTheme(state.theme);
     refreshIcons();
+    setupExternalDrop();
+    if (window.__TAURI__ && window.__TAURI__.event) {
+      window.__TAURI__.event.listen("open-external-file", (event) => {
+        if (event && event.payload) openExternalFile(event.payload);
+      });
+    }
     setMode("rendered");
     try {
       const vault = await invoke("bootstrap");
       applyVault(vault);
-      if (vault.notes.length) {
+      const startupFile = await invoke("take_startup_file").catch(() => null);
+      if (startupFile) {
+        await openExternalFile(startupFile);
+      } else if (vault.notes.length) {
         const featured = vault.notes.find((n) => /(^|\/)quiet-web\.md$/i.test(n.path)) || vault.notes[0];
         await openNote(featured.path);
       } else {
