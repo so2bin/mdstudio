@@ -1,0 +1,19 @@
+{
+  "name": "MD Studio Preview",
+  "short_name": "MD Studio",
+  "description": "Mobile preview of the MD Studio Markdown reading and editing workspace.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ea",
+  "theme_color": "#f7f3ea",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -59,7 +59,7 @@ MD Studio opens an ordinary folder of `.md` files instead of an account. The des
 
 Windows x64 portable build: [MD Studio v0.4.7](https://github.com/so2bin/mdstudio/releases/tag/v0.4.7). The zip includes `MD Studio.exe` and `WebView2Loader.dll`; unzip and run the executable.
 
-**Android preview APK:** [MD-Studio-Android-Preview-0.4.7.apk](https://github.com/so2bin/mdstudio/releases/download/v0.4.7/MD-Studio-Android-Preview-0.4.7.apk). This is a phone experience build of the web UI with the sample vault; native Android file access is not wired yet. See [`android-preview/README.md`](android-preview/README.md).
+**Android preview APK:** [MD-Studio-Android-Preview-0.4.7-release.apk](https://github.com/so2bin/mdstudio/releases/download/v0.4.7/MD-Studio-Android-Preview-0.4.7-release.apk). This is a phone experience build of the web UI with the sample vault; native Android file access is not wired yet. Browser preview: https://so2bin.github.io/mdstudio/. See [`android-preview/README.md`](android-preview/README.md).
 
 ## Status
 

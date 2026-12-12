@@ -1,0 +1,61 @@
+name: Mobile preview Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/ui/**"
+      - "android-preview/**"
+      - ".github/workflows/mobile-preview-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: mobile-preview-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble mobile web preview
+        run: |
+          mkdir -p _site
+          cp -R app/ui/. _site/
+          cp android-preview/mobile.css _site/mobile.css
+          cp android-preview/mobile.js _site/mobile.js
+          cp android-preview/manifest.webmanifest _site/manifest.webmanifest
+          cp android-preview/res/mipmap-xxxhdpi/ic_launcher.png _site/icon-192.png
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("_site/index.html")
+          t = p.read_text(encoding="utf-8")
+          t = t.replace(
+              '  <link rel="stylesheet" href="styles.css?v=51">',
+              '  <link rel="stylesheet" href="styles.css?v=51">\n  <link rel="stylesheet" href="mobile.css">\n  <link rel="manifest" href="manifest.webmanifest">\n  <meta name="theme-color" content="#f7f3ea">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-status-bar-style" content="default">',
+          )
+          t = t.replace(
+              '  <script src="app.js?v=51"></script>',
+              '  <script>localStorage.setItem("mdstudio.leftCollapsed", "1");</script>\n  <script src="app.js?v=51"></script>\n  <script src="mobile.js"></script>',
+          )
+          p.write_text(t, encoding="utf-8")
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

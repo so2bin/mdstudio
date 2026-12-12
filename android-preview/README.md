@@ -19,10 +19,17 @@ It is intentionally a preview, not the final native Android port:
 The built artifact is:
 
 ```text
-dist/MD-Studio-Android-Preview-0.4.7.apk
+dist/MD-Studio-Android-Preview-0.4.7-release.apk
 ```
 
-Install it on Android 6.0+ (API 23+). The APK is signed with a local debug key, so Android will ask you to allow installs from the file manager/browser you use.
+Install it on Android 6.0+ (API 23+). The release-signed APK is signed with a local release key. Android will still ask you to allow installs from the file manager/browser you use.
+
+## HarmonyOS / Huawei note
+
+HarmonyOS NEXT devices (for example recent Huawei flagships) do **not** run Android APKs at all. If the phone reports that this type of app is unsupported, use the browser preview instead:
+
+- Web preview: https://so2bin.github.io/mdstudio/
+- The APK remains useful on HarmonyOS/EMUI versions that still support Android packages, after enabling installation from unknown sources / disabling Pure Mode.
 
 ## Mobile layout
 
