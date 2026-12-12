@@ -199,7 +199,11 @@
         missingImage(img);
         return;
       }
-      const src = img.getAttribute("src") || "";
+      let src = img.getAttribute("src") || "";
+      if (src.startsWith("/api/shares/")) {
+        src = `${API_BASE}${src}`;
+        img.setAttribute("src", src);
+      }
       if (!/^(https?:|data:image\/)/i.test(src)) {
         missingImage(img);
         return;
@@ -729,7 +733,7 @@
   const neutralizeLocalImages = (html) => html.replace(/<img\b[^>]*>/gi, (tag) => {
     const srcMatch = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
     const src = srcMatch ? (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? "") : "";
-    if (src && /^(https?:|data:)/i.test(src)) return tag;
+    if (src && /^(https?:|data:|\/api\/shares\/)/i.test(src)) return tag;
     return tag.replace(/\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, 'data-share-missing="1"');
   });
 
