@@ -32,8 +32,9 @@ export function loadConfig(env = process.env) {
     region: env.OSS_REGION || "",
     bucket: env.OSS_BUCKET || "",
     endpoint: env.OSS_ENDPOINT || "",
-    accessKeyId: env.OSS_ACCESS_KEY_ID || "",
-    accessKeySecret: env.OSS_ACCESS_KEY_SECRET || "",
+    accessKeyId: env.OSS_ACCESS_KEY_ID || env.ALIBABA_CLOUD_ACCESS_KEY_ID || "",
+    accessKeySecret: env.OSS_ACCESS_KEY_SECRET || env.ALIBABA_CLOUD_ACCESS_KEY_SECRET || "",
+    securityToken: env.OSS_SECURITY_TOKEN || env.ALIBABA_CLOUD_SECURITY_TOKEN || "",
     prefix: String(env.OSS_PREFIX || "mdstudio/shares").replace(/^\/+|\/+$/g, ""),
   };
 
@@ -60,7 +61,8 @@ export function loadConfig(env = process.env) {
   const config = {
     port,
     host,
-    baseUrl: stripSlash(env.SHARE_BASE_URL) || `http://localhost:${port}`,
+    baseUrl: stripSlash(env.SHARE_BASE_URL),
+    readerUrl: stripSlash(env.SHARE_READER_URL),
     driver,
     oss,
     dataDir: path.resolve(env.SHARE_DATA_DIR || path.join(SERVER_ROOT, "data")),

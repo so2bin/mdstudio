@@ -4,7 +4,11 @@
   const article = document.getElementById("shareBody");
   const metaRow = document.getElementById("shareMeta");
   const foot = document.getElementById("shareFoot");
-  const shareId = document.body.dataset.shareId;
+  const params = new URLSearchParams(window.location.search);
+  const shareId = document.body.dataset.shareId || params.get("id");
+  const API_BASE = String(window.__SHARE_API_BASE__ || "").replace(/\/+$/, "");
+  const ASSET_BASE = String(window.__SHARE_BASE__ || "").replace(/\/+$/, "");
+  const assetPath = (path) => `${ASSET_BASE}/${String(path).replace(/^\/+/, "")}`;
   if (!article || !shareId) return;
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -57,7 +61,7 @@
   let mermaidPromise = null;
   const ensureMermaid = () => {
     if (window.mermaid) return Promise.resolve(window.mermaid);
-    if (!mermaidPromise) mermaidPromise = loadScript("/vendor/mermaid.min.js").then(() => window.mermaid);
+    if (!mermaidPromise) mermaidPromise = loadScript(assetPath("vendor/mermaid.min.js")).then(() => window.mermaid);
     return mermaidPromise;
   };
 
@@ -65,8 +69,8 @@
   const ensureViz = () => {
     if (window.Viz) return Promise.resolve(window.Viz);
     if (!vizPromise) {
-      vizPromise = loadScript("/vendor/viz.js")
-        .then(() => loadScript("/vendor/full.render.js"))
+      vizPromise = loadScript(assetPath("vendor/viz.js"))
+        .then(() => loadScript(assetPath("vendor/full.render.js")))
         .then(() => window.Viz);
     }
     return vizPromise;
@@ -77,9 +81,9 @@
     if (window.markmap && window.markmap.Markmap && window.markmap.Transformer) return Promise.resolve(window.markmap);
     if (!markmapPromise) {
       markmapPromise = (async () => {
-        if (!window.d3) await loadScript("/vendor/d3.min.js");
-        if (!window.markmap || !window.markmap.Transformer) await loadScript("/vendor/markmap-lib.js");
-        if (!window.markmap || !window.markmap.Markmap) await loadScript("/vendor/markmap-view.js");
+        if (!window.d3) await loadScript(assetPath("vendor/d3.min.js"));
+        if (!window.markmap || !window.markmap.Transformer) await loadScript(assetPath("vendor/markmap-lib.js"));
+        if (!window.markmap || !window.markmap.Markmap) await loadScript(assetPath("vendor/markmap-view.js"));
         if (!window.markmap || !window.markmap.Markmap) throw new Error("The mind map renderer did not initialise");
         return window.markmap;
       })().catch((err) => {
@@ -754,7 +758,7 @@
   const renderFooter = (doc) => {
     const download = $("#shareDownload");
     if (doc.download && download) {
-      download.href = `/api/shares/${encodeURIComponent(shareId)}/raw`;
+      download.href = `${API_BASE}/api/shares/${encodeURIComponent(shareId)}/raw`;
       download.hidden = false;
     }
     const expiry = $("#shareExpiry");
@@ -773,7 +777,7 @@
     }
     let doc;
     try {
-      const response = await fetch(`/api/shares/${encodeURIComponent(shareId)}`, {
+      const response = await fetch(`${API_BASE}/api/shares/${encodeURIComponent(shareId)}`, {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });

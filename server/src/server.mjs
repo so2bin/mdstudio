@@ -76,6 +76,12 @@ const PRISM_FILES = [
   "prism-ini.min.js",
 ];
 
+const requestBaseUrl = (req, config) =>
+  config.baseUrl ||
+  `${String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim()}://${
+    String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim()
+  }`;
+
 const now = () => Date.now();
 
 const readBody = (req, limit) =>
@@ -246,6 +252,7 @@ export function createApp(config, store = createStore(config)) {
   const sendHtml = (res, status, html) => {
     res.writeHead(status, {
       "Content-Type": "text/html; charset=utf-8",
+      "Content-Disposition": "inline",
       "Cache-Control": "no-store",
       "Content-Security-Policy": CSP,
     });
@@ -351,7 +358,7 @@ export function createApp(config, store = createStore(config)) {
         if (!config.quiet) console.log(`[share] created ${id} (${size} bytes, ${meta.download ? "download on" : "download off"})`);
         sendJson(res, 201, {
           id,
-          url: `${config.baseUrl}/s/${id}`,
+          url: config.readerUrl ? `${config.readerUrl}?id=${encodeURIComponent(id)}` : `${requestBaseUrl(req, config)}/s/${id}`,
           createdAt: meta.createdAt,
           expiresAt: meta.expiresAt,
           deleteToken,
@@ -506,7 +513,7 @@ if (isMain) {
   const server = http.createServer(handler);
   server.listen(config.port, config.host, async () => {
     console.log(`[share] MD Studio share service ${config.version}`);
-    console.log(`[share] listening on http://${config.host}:${config.port} (public ${config.baseUrl})`);
+    console.log(`[share] listening on http://${config.host}:${config.port} (public ${config.baseUrl || "auto"})`);
     console.log(`[share] storage: ${config.driver}${config.driver === "oss" ? ` (${config.oss.bucket}/${config.oss.prefix})` : ` (${config.dataDir})`}`);
     if (config.uploadToken) console.log("[share] upload token required");
     const health = await store.health().catch((err) => ({ ok: false, detail: err.message }));

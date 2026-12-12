@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shared note · MD Studio</title>
+<meta name="description" content="A read-only note shared from MD Studio.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f3ea">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="share.css">
+<script>
+  window.__SHARE_API_BASE__ = "https://mdstudio-share-fgjgfevutb.cn-hangzhou.fcapp.run";
+  window.__SHARE_BASE__ = ".";
+</script>
+<script src="theme-boot.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/prism/prism.js" data-manual></script>
+<script src="vendor/prism/prism-markup.min.js"></script>
+<script src="vendor/prism/prism-css.min.js"></script>
+<script src="vendor/prism/prism-clike.min.js"></script>
+<script src="vendor/prism/prism-javascript.min.js"></script>
+<script src="vendor/prism/prism-typescript.min.js"></script>
+<script src="vendor/prism/prism-jsx.min.js"></script>
+<script src="vendor/prism/prism-tsx.min.js"></script>
+<script src="vendor/prism/prism-json.min.js"></script>
+<script src="vendor/prism/prism-bash.min.js"></script>
+<script src="vendor/prism/prism-powershell.min.js"></script>
+<script src="vendor/prism/prism-rust.min.js"></script>
+<script src="vendor/prism/prism-python.min.js"></script>
+<script src="vendor/prism/prism-toml.min.js"></script>
+<script src="vendor/prism/prism-yaml.min.js"></script>
+<script src="vendor/prism/prism-markdown.min.js"></script>
+<script src="vendor/prism/prism-sql.min.js"></script>
+<script src="vendor/prism/prism-go.min.js"></script>
+<script src="vendor/prism/prism-java.min.js"></script>
+<script src="vendor/prism/prism-c.min.js"></script>
+<script src="vendor/prism/prism-cpp.min.js"></script>
+<script src="vendor/prism/prism-diff.min.js"></script>
+<script src="vendor/prism/prism-docker.min.js"></script>
+<script src="vendor/prism/prism-makefile.min.js"></script>
+<script src="vendor/prism/prism-ini.min.js"></script>
+</head>
+<body class="share-page">
+<header class="share-top">
+  <a class="share-brand" href="https://github.com/so2bin/mdstudio">
+    <span class="share-brand-mark">M</span>
+    <span class="share-brand-name">MD Studio</span>
+  </a>
+  <div class="share-top-right">
+    <span class="share-chip">Shared note</span>
+    <button class="share-theme" id="shareTheme" type="button" aria-label="Switch theme" title="Switch theme">
+      <span data-theme-icon="dark">◐</span>
+      <span data-theme-icon="light" hidden>☼</span>
+    </button>
+  </div>
+</header>
+<main class="share-main">
+  <article class="paper share-paper">
+    <div class="doc-meta" id="shareMeta"><span class="share-status">Loading shared note…</span></div>
+    <div class="rendered share-body" id="shareBody">
+      <div class="share-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+    <footer class="share-foot" id="shareFoot" hidden>
+      <div class="share-foot-left">
+        <span class="share-foot-mark">M</span>
+        <span>Shared from MD Studio</span>
+      </div>
+      <div class="share-foot-right">
+        <a class="share-download" id="shareDownload" href="#" hidden>Download .md</a>
+        <span class="share-expiry" id="shareExpiry"></span>
+      </div>
+    </footer>
+  </article>
+</main>
+<div class="diagram-modal" id="diagramModal" hidden>
+  <div class="diagram-viewer" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+    <header class="diagram-viewer-head">
+      <span class="diagram-viewer-title" id="diagramViewerTitle">DIAGRAM</span>
+      <div class="diagram-view-controls">
+        <button class="diagram-view-btn" id="diagramZoomOut" type="button" aria-label="Zoom out">−</button>
+        <button class="diagram-view-btn diagram-zoom-label" id="diagramZoomReset" type="button" title="Reset zoom">100%</button>
+        <button class="diagram-view-btn" id="diagramZoomIn" type="button" aria-label="Zoom in">+</button>
+        <span class="diagram-view-sep"></span>
+        <button class="diagram-view-btn" id="diagramClose" type="button" aria-label="Close">×</button>
+      </div>
+    </header>
+    <div class="diagram-viewport" id="diagramViewport">
+      <div class="diagram-transform" id="diagramTransform"></div>
+      <div class="diagram-view-hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+    </div>
+  </div>
+</div>
+<script src="share.js"></script>
+</body>
+</html>

@@ -21,13 +21,21 @@ export const canonicalizedResource = (bucket, key) => `/${bucket}/${key}`;
  * Aliyun OSS "V1" signature string: verb, Content-MD5, Content-Type, Date and
  * the canonicalized resource, joined with newlines.
  */
-export function stringToSign({ method, contentMd5 = "", contentType = "", date, bucket, key }) {
+const canonicalizedOssHeaders = (headers = {}) =>
+  Object.keys(headers)
+    .filter((name) => name.toLowerCase().startsWith("x-oss-"))
+    .map((name) => name.toLowerCase())
+    .sort()
+    .map((name) => `${name}:${headers[name]}\n`)
+    .join("");
+
+export function stringToSign({ method, contentMd5 = "", contentType = "", date, bucket, key, headers = {} }) {
   return [
     method.toUpperCase(),
     contentMd5,
     contentType,
     date,
-    canonicalizedResource(bucket, key),
+    canonicalizedOssHeaders(headers) + canonicalizedResource(bucket, key),
   ].join("\n");
 }
 
@@ -46,7 +54,7 @@ const parseOssError = (status, text) => {
 };
 
 export function createOssClient(options) {
-  const { bucket, accessKeyId, accessKeySecret, prefix } = options;
+  const { bucket, accessKeyId, accessKeySecret, securityToken, prefix } = options;
   const endpoint = normalizeEndpoint(
     options.endpoint || (options.region ? `oss-${options.region}.aliyuncs.com` : ""),
   );
@@ -66,10 +74,12 @@ export function createOssClient(options) {
           date,
           bucket,
           key,
+          headers: securityToken ? { "x-oss-security-token": securityToken } : {},
           accessKeyId,
           accessKeySecret,
         }),
       };
+      if (securityToken) headers["x-oss-security-token"] = securityToken;
       if (payload) {
         headers["Content-Type"] = contentType;
         headers["Content-Length"] = String(payload.length);
