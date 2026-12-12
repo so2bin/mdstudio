@@ -40,8 +40,8 @@ jobs:
               '  <link rel="stylesheet" href="styles.css?v=51">\n  <link rel="stylesheet" href="mobile.css">\n  <link rel="manifest" href="manifest.webmanifest">\n  <meta name="theme-color" content="#f7f3ea">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-status-bar-style" content="default">',
           )
           t = t.replace(
-              '  <script src="app.js?v=51"></script>',
-              '  <script>localStorage.setItem("mdstudio.leftCollapsed", "1");</script>\n  <script src="app.js?v=51"></script>\n  <script src="mobile.js"></script>',
+              '  <script src="app.js?v=52"></script>',
+              '  <script>localStorage.setItem("mdstudio.leftCollapsed", "1");</script>\n  <script src="app.js?v=52"></script>\n  <script src="mobile.js"></script>',
           )
           p.write_text(t, encoding="utf-8")
           PY
