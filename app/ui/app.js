@@ -2776,6 +2776,62 @@
     els.shareBtn.focus();
   };
 
+  const normalizeShareAssetPath = (src, notePath) => {
+    const clean = String(src || "").split(/[?#]/)[0].replace(/\\/g, "/");
+    if (!clean || /^(https?:|data:|blob:|asset:|#)/i.test(clean)) return null;
+    if (clean.startsWith("/")) return clean.replace(/^\/+/, "");
+    const base = String(notePath || "").split("/").slice(0, -1).filter(Boolean);
+    const parts = [...base, ...clean.split("/")];
+    const out = [];
+    for (const part of parts) {
+      if (!part || part === ".") continue;
+      if (part === "..") out.pop();
+      else out.push(part);
+    }
+    return out.join("/");
+  };
+
+  const collectShareAssets = async (markdown, notePath) => {
+    const refs = new Set();
+    const add = (value) => {
+      const src = String(value || "").trim().replace(/^<|>$/g, "");
+      if (!src || /^(https?:|data:|blob:|asset:|#)/i.test(src)) return;
+      refs.add(src);
+    };
+    const mdImage = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/g;
+    const htmlImage = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+    let match;
+    while ((match = mdImage.exec(markdown))) add(match[1]);
+    while ((match = htmlImage.exec(markdown))) add(match[1] || match[2] || match[3]);
+    const assets = [];
+    const seen = new Set();
+    for (const src of refs) {
+      const raw = src;
+      const decoded = (() => { try { return decodeURIComponent(src); } catch { return src; } })();
+      const candidates = [decoded, normalizeShareAssetPath(decoded, notePath)].filter(Boolean);
+      let payload = null;
+      let resolved = "";
+      for (const candidate of [...new Set(candidates)]) {
+        try {
+          const data = await invoke("read_asset", { path: candidate });
+          if (typeof data === "string" && data.startsWith("data:")) {
+            payload = data;
+            resolved = candidate;
+            break;
+          }
+        } catch { /* try the next resolution */ }
+      }
+      if (!payload || seen.has(raw)) continue;
+      const m = /^data:([^;]+);base64,([\s\S]+)$/.exec(payload);
+      if (!m) continue;
+      if (m[2].length * 0.75 > 5 * 1024 * 1024) continue;
+      const name = decoded.split("/").pop() || "image";
+      assets.push({ path: raw, name, type: m[1], data: m[2] });
+      seen.add(raw);
+    }
+    return assets;
+  };
+
   const createShareLink = async () => {
     if (state.shareBusy || !state.current) return;
     const endpoint = shareEndpointValue();
@@ -2790,6 +2846,8 @@
       showShareError("This note is empty.");
       return;
     }
+    els.shareSubmit.textContent = "Collecting images…";
+    const assets = await collectShareAssets(markdown, state.current.path).catch(() => []);
     state.shareBusy = true;
     els.shareError.hidden = true;
     els.shareSubmit.disabled = true;
@@ -2805,6 +2863,7 @@
           title: state.current.title,
           expiresIn: state.shareTtl,
           download: els.shareDownload.checked,
+          assets,
         }),
       });
       const payload = await response.json().catch(() => ({}));
