@@ -31,6 +31,16 @@ HarmonyOS NEXT devices (for example recent Huawei flagships) do **not** run Andr
 - Web preview: https://so2bin.github.io/mdstudio/
 - The APK remains useful on HarmonyOS/EMUI versions that still support Android packages, after enabling installation from unknown sources / disabling Pure Mode.
 
+## Web preview storage
+
+The browser preview now saves locally per browser/device:
+
+- Markdown text and note metadata: `localStorage` key `mdstudio.preview.state.v1`
+- Pasted/dropped images: IndexedDB database `mdstudio-preview-assets`, store `assets`
+- Nothing is sent to a server by the editor.
+- Clearing site data / browser storage deletes these edits.
+- This is local-only preview storage, not the desktop vault and not cloud sync.
+
 ## Mobile layout
 
 `mobile.css` adapts the desktop workspace:

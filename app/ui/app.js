@@ -394,7 +394,7 @@
     });
   };
 
-  const MOCK_META = [
+  let MOCK_META = [
     ["essays/quiet-web.md", "Field notes: the quiet web", "A personal folder of plain-text notes ages better than any hosted workspace.", ["essays", "small-web"], 1765000000],
     ["architecture/sync-topology.md", "Sync topology & graph notes", "Only changed SHA-256 chunks replicate to S3 when the device is online.", ["architecture", "mermaid"], 1764900000],
     ["essays/graphviz-for-writers.md", "Graphviz for writers", "Using DOT digraphs to map essay arguments before drafting prose.", ["diagrams", "graphviz"], 1764700000],
@@ -406,6 +406,82 @@
 
   const MOCK_FOLDERS = new Set(["architecture", "essays", "reading-log", "daily"]);
   const MOCK_DELETED = new Set();
+  const WEB_STATE_KEY = "mdstudio.preview.state.v1";
+  const WEB_ASSET_DB = "mdstudio-preview-assets";
+  let webAssetDbPromise = null;
+
+  const persistWebPreviewState = () => {
+    if (tauriInvoke) return;
+    try {
+      localStorage.setItem(WEB_STATE_KEY, JSON.stringify({
+        content: MOCK_CONTENT,
+        meta: MOCK_META,
+        folders: Array.from(MOCK_FOLDERS),
+      }));
+    } catch { /* preview state is best-effort */ }
+  };
+
+  const loadWebPreviewState = () => {
+    if (tauriInvoke) return;
+    try {
+      const raw = localStorage.getItem(WEB_STATE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.content || !Array.isArray(saved.meta)) return;
+      for (const key of Object.keys(MOCK_CONTENT)) delete MOCK_CONTENT[key];
+      Object.assign(MOCK_CONTENT, saved.content);
+      MOCK_META = saved.meta;
+      if (Array.isArray(saved.folders)) {
+        MOCK_FOLDERS.clear();
+        saved.folders.forEach((folder) => MOCK_FOLDERS.add(folder));
+      }
+    } catch { /* fall back to the bundled sample */ }
+  };
+
+  const openWebAssetDb = () => new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("IndexedDB unavailable")); return; }
+    if (!webAssetDbPromise) {
+      webAssetDbPromise = new Promise((res, rej) => {
+        const request = indexedDB.open(WEB_ASSET_DB, 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("assets", { keyPath: "path" });
+        };
+        request.onsuccess = () => res(request.result);
+        request.onerror = () => rej(request.error || new Error("Could not open image store"));
+      });
+    }
+    webAssetDbPromise.then(resolve, reject);
+  });
+
+  const saveWebAsset = async (name, data) => {
+    const db = await openWebAssetDb();
+    const safe = String(name || "pasted-image.png").replace(/[^a-z0-9._-]+/gi, "-");
+    const path = `assets/${Date.now()}-${safe}`;
+    const type = /\.jpe?g$/i.test(safe) ? "image/jpeg" : /\.gif$/i.test(safe) ? "image/gif" : /\.webp$/i.test(safe) ? "image/webp" : "image/png";
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("assets", "readwrite");
+      tx.objectStore("assets").put({ path, data, type });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Could not save image"));
+    });
+    return path;
+  };
+
+  const readWebAsset = async (path) => {
+    if (!String(path).startsWith("assets/")) return null;
+    const db = await openWebAssetDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction("assets", "readonly");
+      const request = tx.objectStore("assets").get(path);
+      request.onsuccess = () => {
+        const asset = request.result;
+        resolve(asset ? `data:${asset.type || "image/png"};base64,${asset.data}` : null);
+      };
+      request.onerror = () => resolve(null);
+    });
+  };
+
+  loadWebPreviewState();
 
   const mockNotes = () => MOCK_META
     .filter(([path]) => !MOCK_DELETED.has(path))
@@ -442,12 +518,14 @@
       const folder = (args.folder || "").trim().replace(/^\/|\/$/g, "");
       if (!folder) throw new Error("Folder name is required");
       MOCK_FOLDERS.add(folder);
+      persistWebPreviewState();
       return null;
     }
     if (cmd === "delete_note") {
       if (!(args.path in MOCK_CONTENT)) throw new Error("Note not found");
       delete MOCK_CONTENT[args.path];
       MOCK_DELETED.add(args.path);
+      persistWebPreviewState();
       return null;
     }
     if (cmd === "move_note") {
@@ -462,6 +540,7 @@
       delete MOCK_CONTENT[args.path];
       row[0] = target;
       MOCK_DELETED.delete(target);
+      persistWebPreviewState();
       return mockNotes().find((note) => note.path === target);
     }
     if (cmd === "read_note") {
@@ -471,7 +550,16 @@
     if (cmd === "save_note") {
       MOCK_CONTENT[args.path] = args.content;
       const note = mockNotes().find((n) => n.path === args.path);
-      if (note) note.modified = Math.floor(Date.now() / 1000);
+      if (note) {
+        note.modified = Math.floor(Date.now() / 1000);
+        const heading = String(args.content || "").split(/\r?\n/).find((line) => /^#\s+/.test(line));
+        if (heading) {
+          note.title = heading.replace(/^#\s+/, "").trim();
+          const row = MOCK_META.find(([p]) => p === args.path);
+          if (row) row[1] = note.title;
+        }
+      }
+      persistWebPreviewState();
       return note || mockNotes()[0];
     }
     if (cmd === "create_note") {
@@ -484,6 +572,7 @@
       MOCK_CONTENT[path] = `---\ntitle: ${title}\ntags: \ndate: \n---\n\n# ${title}\n\n`;
       const modified = Math.floor(Date.now() / 1000);
       MOCK_META.push([path, title, "", [], modified]);
+      persistWebPreviewState();
       return { path, title, excerpt: "", tags: [], modified, folder };
     }
     if (cmd === "backlinks") {
@@ -501,7 +590,8 @@
       }
       return out;
     }
-    if (cmd === "read_asset") return args.path;
+    if (cmd === "save_asset") return saveWebAsset(args.name, args.data);
+    if (cmd === "read_asset") return (await readWebAsset(args.path)) || args.path;
     if (cmd === "open_external") {
       window.open(args.url, "_blank", "noopener");
       return null;
