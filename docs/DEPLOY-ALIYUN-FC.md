@@ -9,12 +9,12 @@ Date: 2026-12-12
 ```text
 MD Studio desktop
   └─ right-click note → Share to cloud
-       → POST https://mdstudio-share-fgjgfevutb.cn-hangzhou.fcapp.run/api/shares
+       → POST https://markloom-share-dgkpoqusdk.cn-hangzhou.fcapp.run/api/shares
        → Function Compute (static Go binary, custom runtime)
        → private Aliyun OSS bucket
-            mdstudio-shares-20261212/mdstudio/shares/<id>/note.md
-            mdstudio-shares-20261212/mdstudio/shares/<id>/meta.json
-            mdstudio-shares-20261212/mdstudio/shares/<id>/assets/<sha256>.<ext>
+            markloom-shares-202612132130/mdstudio/shares/<id>/note.md
+            markloom-shares-202612132130/mdstudio/shares/<id>/meta.json
+            markloom-shares-202612132130/mdstudio/shares/<id>/assets/<sha256>.<ext>
        → share link
             https://so2bin.github.io/mdstudio/share.html?id=<id>
        → browser reader on GitHub Pages
@@ -29,28 +29,28 @@ with CORS. No ECS, custom domain, or ICP filing is required.
 
 | Resource | Value |
 |---|---|
-| OSS bucket | `mdstudio-shares-20261212` |
+| OSS bucket | `markloom-shares-202612132130` |
 | OSS endpoint | `oss-cn-hangzhou.aliyuncs.com` |
 | OSS prefix | `mdstudio/shares` |
-| FC function | `mdstudio-share` |
+| FC function | `markloom-share` |
 | FC region | `cn-hangzhou` |
-| FC runtime | Custom Debian 12 + static Go binary (`bash bootstrap`) |
-| FC role | `MdStudioShareRole` |
-| FC public API | `https://mdstudio-share-fgjgfevutb.cn-hangzhou.fcapp.run` |
+| FC runtime | Custom Debian 10 + static Go binary (`bash bootstrap`) |
+| FC role | `MarkloomShareRole` |
+| FC public API | `https://markloom-share-dgkpoqusdk.cn-hangzhou.fcapp.run` |
 | Static reader | `https://so2bin.github.io/mdstudio/share.html?id=<id>` |
 | Function min instances | `0` (scale to zero; no idle instance) |
 | Function memory | `0.25 GB` |
 
 The function role uses `AliyunOSSFullAccess` for the first deployment. Narrow it
 to the bucket/prefix later (PutObject/GetObject/DeleteObject on
-`acs:oss:*:*:mdstudio-shares-20261212/mdstudio/shares/*`).
+`acs:oss:*:*:markloom-shares-202612132130/mdstudio/shares/*`).
 
 ## Desktop configuration
 
 MD Studio → Settings → Cloud sharing:
 
 ```text
-Share endpoint: https://mdstudio-share-fgjgfevutb.cn-hangzhou.fcapp.run
+Share endpoint: https://markloom-share-dgkpoqusdk.cn-hangzhou.fcapp.run
 Upload token:   see .android-build/share-token.txt (not committed)
 ```
 
@@ -60,8 +60,8 @@ The server-side environment includes:
 
 ```text
 OSS_REGION=cn-hangzhou
-OSS_BUCKET=mdstudio-shares-20261212
-OSS_PREFIX=mdstudio/shares
+OSS_BUCKET=markloom-shares-202612132130
+OSS_PREFIX=markloom/shares
 HOST=0.0.0.0
 PORT=9000
 SHARE_READER_URL=https://so2bin.github.io/mdstudio/share.html
@@ -97,7 +97,7 @@ Local images are now uploaded with the Markdown:
 
 1. Build the Go binary and bootstrap zip (see `server-go/README.md`).
 2. Upload the zip to the private OSS bucket.
-3. FC console → function `mdstudio-share` → 代码 → 上传代码 → 通过 OSS 上传 →
+3. FC console → function `markloom-share` → 代码 → 上传代码 → 通过 OSS 上传 →
    select the new object → 保存并部署.
 4. Start command: `bash bootstrap`; port `9000`.
 5. Run `GET /api/health` and confirm `"ok": true`.
