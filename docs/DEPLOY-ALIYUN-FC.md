@@ -12,9 +12,9 @@ MD Studio desktop
        → POST https://markloom-share-dgkpoqusdk.cn-hangzhou.fcapp.run/api/shares
        → Function Compute (static Go binary, custom runtime)
        → private Aliyun OSS bucket
-            markloom-shares-202612132130/mdstudio/shares/<id>/note.md
-            markloom-shares-202612132130/mdstudio/shares/<id>/meta.json
-            markloom-shares-202612132130/mdstudio/shares/<id>/assets/<sha256>.<ext>
+            markloom-shares-202612132130/markloom/shares/<id>/note.md
+            markloom-shares-202612132130/markloom/shares/<id>/meta.json
+            markloom-shares-202612132130/markloom/shares/<id>/assets/<sha256>.<ext>
        → share link
             https://so2bin.github.io/mdstudio/share.html?id=<id>
        → browser reader on GitHub Pages
@@ -31,7 +31,7 @@ with CORS. No ECS, custom domain, or ICP filing is required.
 |---|---|
 | OSS bucket | `markloom-shares-202612132130` |
 | OSS endpoint | `oss-cn-hangzhou.aliyuncs.com` |
-| OSS prefix | `mdstudio/shares` |
+| OSS prefix | `markloom/shares` |
 | FC function | `markloom-share` |
 | FC region | `cn-hangzhou` |
 | FC runtime | Custom Debian 10 + static Go binary (`bash bootstrap`) |
@@ -43,7 +43,7 @@ with CORS. No ECS, custom domain, or ICP filing is required.
 
 The function role uses `AliyunOSSFullAccess` for the first deployment. Narrow it
 to the bucket/prefix later (PutObject/GetObject/DeleteObject on
-`acs:oss:*:*:markloom-shares-202612132130/mdstudio/shares/*`).
+`acs:oss:*:*:markloom-shares-202612132130/markloom/shares/*`).
 
 ## Desktop configuration
 
@@ -71,7 +71,7 @@ TZ=Asia/Shanghai
 
 Credentials are **not** stored in the function environment. Function Compute
 injects temporary `ALIBABA_CLOUD_ACCESS_KEY_ID`, `ALIBABA_CLOUD_ACCESS_KEY_SECRET`
-and `ALIBABA_CLOUD_SECURITY_TOKEN` from `MdStudioShareRole`; the OSS client signs
+and `ALIBABA_CLOUD_SECURITY_TOKEN` from `MarkloomShareRole`; the OSS client signs
 those STS credentials and sends `x-oss-security-token`.
 
 ## Cost profile
