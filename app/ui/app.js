@@ -139,7 +139,7 @@
     dragStartX: 0,
     dragStartWidth: 880,
     toastTimer: null,
-    shareEndpoint: localStorage.getItem("mdstudio.share.endpoint") || "",
+    shareEndpoint: localStorage.getItem("mdstudio.share.endpoint") || "https://markloom-share-dgkpoqusdk.cn-hangzhou.fcapp.run",
     shareToken: localStorage.getItem("mdstudio.share.token") || "",
     shareTtl: 86400,
     shareBusy: false,
