@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Markloom Cloud · 申请分享空间</title>
+  <link rel="stylesheet" href="apply.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="https://so2bin.github.io/mdstudio/" aria-label="Markloom">
+      <span class="brand-mark">M</span>
+      <span>Markloom</span>
+    </a>
+    <a class="quiet" href="https://so2bin.github.io/mdstudio/share.html">阅读分享</a>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div class="kicker">MARKLOOM CLOUD · BETA</div>
+      <h1>申请你的<br>云分享空间</h1>
+      <p class="lead">把本地 Markdown 变成可分享的网页。先开通空间，再回到 Markloom 填入 Endpoint 和 Upload token。</p>
+      <div class="notes">
+        <div><strong>01</strong><span>创建你的空间凭据</span></div>
+        <div><strong>02</strong><span>复制 Endpoint 和 Token</span></div>
+        <div><strong>03</strong><span>在桌面端 Settings → Cloud sharing 填入</span></div>
+      </div>
+      <p class="small">内测阶段免费开通，暂不接入支付。空间凭据只会显示一次，请立即保存。</p>
+    </section>
+
+    <section class="card" aria-labelledby="formTitle">
+      <div id="formView">
+        <div class="card-head">
+          <span class="step">01 / 03</span>
+          <h2 id="formTitle">创建空间</h2>
+        </div>
+        <form id="spaceForm" autocomplete="off">
+          <label class="field">
+            <span>空间名称 <em>必填</em></span>
+            <input id="spaceName" name="name" type="text" maxlength="60" placeholder="例如：我的写作空间" required>
+          </label>
+          <label class="field">
+            <span>联系邮箱 <small>选填，用于后续找回</small></span>
+            <input id="spaceEmail" name="email" type="email" maxlength="160" placeholder="you@example.com">
+          </label>
+          <label class="field" id="inviteField">
+            <span>邀请码 <small>内测需要时填写</small></span>
+            <input id="spaceInvite" name="invite" type="text" maxlength="120" placeholder="没有邀请码可留空">
+          </label>
+          <p class="form-error" id="formError" role="alert" hidden></p>
+          <button class="primary" id="createBtn" type="submit">创建云分享空间</button>
+          <p class="terms">创建即表示你同意仅分享自己拥有权利的内容。</p>
+        </form>
+      </div>
+
+      <div id="successView" hidden>
+        <div class="card-head">
+          <span class="step">02 / 03</span>
+          <h2>空间已创建</h2>
+        </div>
+        <p class="success-copy">以下凭据只显示一次。请先复制，再回到 Markloom 填入设置。</p>
+        <div class="credential">
+          <div class="credential-label">Endpoint</div>
+          <div class="credential-row">
+            <code id="endpointValue">—</code>
+            <button type="button" class="copy" data-copy="endpointValue">复制</button>
+          </div>
+        </div>
+        <div class="credential">
+          <div class="credential-label">Upload token</div>
+          <div class="credential-row">
+            <code id="tokenValue">—</code>
+            <button type="button" class="copy" data-copy="tokenValue">复制</button>
+          </div>
+        </div>
+        <div class="next-step">
+          <strong>下一步</strong>
+          <p>打开 Markloom → Settings → Cloud sharing，填入以上两项，然后点击 Test connection。</p>
+        </div>
+        <button class="secondary" id="againBtn" type="button">再创建一个空间</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Markloom Cloud</span>
+    <span>分享链接默认不公开索引</span>
+  </footer>
+
+  <script>window.__SHARE_API_BASE__ = "https://mdstudio-share-fgjgfevutb.cn-hangzhou.fcapp.run";</script>
+  <script src="apply.js"></script>
+</body>
+</html>

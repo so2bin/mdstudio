@@ -47,6 +47,7 @@ type Config struct {
 	AccessKeySecret string
 	SecurityToken   string
 	UploadToken     string
+	InviteCode      string
 	MaxAssets       int
 	MaxAssetBytes   int64
 }
@@ -75,6 +76,7 @@ type AssetMeta struct {
 
 type Meta struct {
 	Format     string      `json:"format"`
+	SpaceID    string      `json:"spaceId,omitempty"`
 	ID         string      `json:"id"`
 	Title      string      `json:"title"`
 	Excerpt    string      `json:"excerpt"`
@@ -94,6 +96,20 @@ type assetData struct {
 	Path string
 	Meta AssetMeta
 	Body []byte
+}
+
+type Space struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+	TokenHash string `json:"tokenHash"`
+}
+
+type spaceRequest struct {
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+	Invite string `json:"invite"`
 }
 
 type createRequest struct {
@@ -191,6 +207,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/api/health" && r.Method == http.MethodGet:
 		s.handleHealth(w)
+	case p == "/api/spaces" && r.Method == http.MethodPost:
+		s.handleCreateSpace(w, r)
 	case p == "/api/shares" && r.Method == http.MethodPost:
 		s.handleCreate(w, r)
 	case strings.HasPrefix(p, "/api/shares/"):
@@ -209,15 +227,52 @@ func (s *Server) setCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Max-Age", "600")
 }
 
-func (s *Server) allowUpload(r *http.Request) bool {
-	if s.cfg.UploadToken == "" {
-		return true
-	}
+func bearerToken(r *http.Request) string {
 	auth := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
 		auth = strings.TrimSpace(auth[7:])
 	}
-	return auth == s.cfg.UploadToken
+	if auth == "" {
+		auth = strings.TrimSpace(r.Header.Get("X-Share-Token"))
+	}
+	return auth
+}
+
+func (s *Server) resolveSpace(r *http.Request) (string, bool) {
+	token := bearerToken(r)
+	if token == "" {
+		if s.cfg.UploadToken == "" {
+			return "default", true
+		}
+		return "", false
+	}
+	if s.cfg.UploadToken != "" && token == s.cfg.UploadToken {
+		return "default", true
+	}
+	id, err := s.oss.getSpaceByToken(tokenHash(token))
+	if err != nil {
+		log.Printf("resolve space token: %v", err)
+		return "", false
+	}
+	if id == "" {
+		return "", false
+	}
+	return id, true
+}
+
+func (s *Server) apiBaseURL(r *http.Request) string {
+	if s.cfg.BaseURL != "" {
+		return strings.TrimRight(s.cfg.BaseURL, "/")
+	}
+	scheme := "https"
+	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded != "" {
+		scheme = strings.TrimSpace(strings.Split(forwarded, ",")[0])
+	}
+	host := r.Host
+	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" {
+		host = strings.TrimSpace(strings.Split(forwarded, ",")[0])
+	}
+	return scheme + "://" + host
 }
 
 func (s *Server) clientIP(r *http.Request) string {
@@ -275,8 +330,57 @@ func probeError(err error) string {
 	return ""
 }
 
+func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
+	if !s.rateLimit(s.clientIP(r)) {
+		s.writeError(w, http.StatusTooManyRequests, "Too many space requests from this address")
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<10))
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "Could not read request body")
+		return
+	}
+	var req spaceRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "The request body is not valid JSON")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Email = strings.TrimSpace(req.Email)
+	req.Invite = strings.TrimSpace(req.Invite)
+	if len([]rune(req.Name)) < 2 || len([]rune(req.Name)) > 60 {
+		s.writeError(w, http.StatusBadRequest, "Space name must be between 2 and 60 characters")
+		return
+	}
+	if req.Email != "" && (!strings.Contains(req.Email, "@") || len(req.Email) > 160) {
+		s.writeError(w, http.StatusBadRequest, "Please provide a valid email address or leave it blank")
+		return
+	}
+	if s.cfg.InviteCode != "" && req.Invite != s.cfg.InviteCode {
+		s.writeError(w, http.StatusForbidden, "A valid invite code is required")
+		return
+	}
+	id := newID()
+	token := newToken()
+	space := Space{ID: id, Name: req.Name, Email: req.Email, CreatedAt: nowMS(), TokenHash: tokenHash(token)}
+	if err := s.oss.putSpace(space); err != nil {
+		log.Printf("put space: %v", err)
+		s.writeError(w, http.StatusBadGateway, "Could not create the space")
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, map[string]any{
+		"spaceId":   id,
+		"name":      space.Name,
+		"endpoint":  s.apiBaseURL(r),
+		"readerUrl": s.cfg.ReaderURL,
+		"token":     token,
+		"createdAt": space.CreatedAt,
+	})
+}
+
 func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
-	if !s.allowUpload(r) {
+	spaceID, ok := s.resolveSpace(r)
+	if !ok {
 		s.writeError(w, http.StatusUnauthorized, "A valid upload token is required")
 		return
 	}
@@ -328,6 +432,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		Renderer:   rendererVersion,
 		DeleteHash: tokenHash(newToken()), // replaced below with the real token hash
 		Assets:     nil,
+	}
+	if spaceID != "" && spaceID != "default" {
+		meta.SpaceID = spaceID
 	}
 	deleteToken := newToken()
 	meta.DeleteHash = tokenHash(deleteToken)
@@ -799,6 +906,39 @@ func (o *ossClient) noteKey(id string) string { return o.objectKey(id + "/note.m
 func (o *ossClient) metaKey(id string) string { return o.objectKey(id + "/meta.json") }
 func (o *ossClient) assetKey(id, assetID string) string {
 	return o.objectKey(id + "/assets/" + assetID)
+}
+func (o *ossClient) spaceKey(id string) string { return o.objectKey("_spaces/" + id + ".json") }
+func (o *ossClient) tokenKey(hash string) string {
+	return o.objectKey("_spaces/tokens/" + hash + ".json")
+}
+
+func (o *ossClient) putSpace(space Space) error {
+	metaBody, err := json.Marshal(space)
+	if err != nil {
+		return err
+	}
+	indexBody, err := json.Marshal(map[string]string{"spaceId": space.ID})
+	if err != nil {
+		return err
+	}
+	if err := o.request(http.MethodPut, o.tokenKey(space.TokenHash), indexBody, "application/json; charset=utf-8"); err != nil {
+		return err
+	}
+	return o.request(http.MethodPut, o.spaceKey(space.ID), metaBody, "application/json; charset=utf-8")
+}
+
+func (o *ossClient) getSpaceByToken(hash string) (string, error) {
+	body, err := o.getObject(o.tokenKey(hash))
+	if err != nil || body == nil {
+		return "", err
+	}
+	var index struct {
+		SpaceID string `json:"spaceId"`
+	}
+	if err := json.Unmarshal(body, &index); err != nil {
+		return "", err
+	}
+	return index.SpaceID, nil
 }
 
 func (o *ossClient) putShare(meta Meta, markdown string, assets []assetData) error {

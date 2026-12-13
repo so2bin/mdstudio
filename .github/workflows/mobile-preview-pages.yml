@@ -36,6 +36,9 @@ jobs:
           cp server/public/share.js _site/share.js
           cp server/public/theme-boot.js _site/theme-boot.js
           cp server/public/share-reader.html _site/share.html
+          cp server/public/apply.html _site/apply.html
+          cp server/public/apply.css _site/apply.css
+          cp server/public/apply.js _site/apply.js
           python3 - <<'PY'
           from pathlib import Path
           p = Path("_site/index.html")

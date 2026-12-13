@@ -65,6 +65,7 @@
     settingsShareEndpoint: $("#settingsShareEndpoint"),
     settingsShareToken: $("#settingsShareToken"),
     settingsShareTest: $("#settingsShareTest"),
+    settingsShareApply: $("#settingsShareApply"),
     settingsShareStatus: $("#settingsShareStatus"),
     sourcePane: $("#sourcePane"),
     previewPane: $("#previewPane"),
@@ -2728,6 +2729,7 @@
   /* ------------------------------------------------------------------ */
 
   const SHARE_KEY = "mdstudio.shares";
+  const SHARE_APPLY_URL = "https://so2bin.github.io/mdstudio/apply.html";
 
   const shareRecords = () => {
     try {
@@ -3454,6 +3456,9 @@
     els.settingsShareEndpoint.addEventListener("blur", saveShareSettings);
     els.settingsShareToken.addEventListener("change", saveShareSettings);
     els.settingsShareTest.addEventListener("click", testShareConnection);
+    if (els.settingsShareApply) {
+      els.settingsShareApply.addEventListener("click", () => openExternalUrl(SHARE_APPLY_URL));
+    }
     $("#settingsOpenVault").addEventListener("click", openVaultFolder);
     $("#settingsRegisterFile").addEventListener("click", registerFileHandler);
     els.vaultPath.addEventListener("click", openVaultFolder);
