@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=52">
+  <link rel="stylesheet" href="styles.css?v=53">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -133,6 +133,7 @@
         <div class="source-pane" id="sourcePane">
           <div id="editorHost"></div>
         </div>
+        <div class="split-resizer" id="splitResizer" role="separator" aria-orientation="vertical" aria-label="Resize source and preview" aria-valuemin="25" aria-valuemax="75" aria-valuenow="44" tabindex="0" title="Drag to resize; double-click to reset"></div>
         <div class="preview-pane" id="previewPane">
           <article class="paper" id="paper">
             <div class="doc-meta" id="docMeta"></div>
@@ -399,7 +400,7 @@
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
   <script src="vendor/mdedit.js?v=27"></script>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=54"></script>
 </body>
 </html>
 

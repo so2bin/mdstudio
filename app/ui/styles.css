@@ -490,6 +490,40 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
 .app[data-mode="split"] .width-grip { display: none; }
 .app[data-mode="source"] .width-grip { display: none; }
 
+/* draggable divider between Source and Rendered in Split mode */
+.split-resizer {
+  display: none;
+  position: relative;
+  flex: 0 0 9px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--paper-low);
+  border-left: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+  outline: none;
+}
+.app[data-mode="split"] .split-resizer { display: block; }
+.split-resizer::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--outline);
+  transform: translate(-50%, -50%);
+  transition: background .15s ease, height .15s ease;
+}
+.split-resizer:hover::before,
+.split-resizer:focus-visible::before,
+.split-resizer.dragging::before {
+  height: 58px;
+  background: var(--teal);
+}
+.split-resizer.dragging { background: var(--teal-soft); }
+
 /* reading sheet */
 .paper {
   position: relative;
@@ -871,6 +905,7 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
   .paper { padding: 30px 24px 50px; }
   .rendered h1 { font-size: 36px; }
   .rendered p { font-size: 18px; }
+  .split-resizer { display: none !important; }
 }
 
 .outline-static {

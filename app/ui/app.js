@@ -68,6 +68,7 @@
     settingsShareStatus: $("#settingsShareStatus"),
     sourcePane: $("#sourcePane"),
     previewPane: $("#previewPane"),
+    splitResizer: $("#splitResizer"),
     editorHost: $("#editorHost"),
     paper: $("#paper"),
     docMeta: $("#docMeta"),
@@ -128,6 +129,7 @@
     previewTimer: null,
     width: 880,
     preferredWidth: 880,
+    splitRatio: Math.min(0.75, Math.max(0.25, Number(localStorage.getItem("mdstudio.splitRatio") || 0.44))),
     diagram: { zoom: 1, base: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, previousFocus: null },
     mdeditActive: false,
     mdeditDirty: false,
@@ -1801,6 +1803,68 @@
     animateView.timer = setTimeout(() => els.paper.classList.remove("view-enter"), 240);
   };
 
+  const applySplitRatio = (ratio = state.splitRatio, persist = false) => {
+    const next = Math.min(0.75, Math.max(0.25, Number.isFinite(ratio) ? ratio : 0.44));
+    state.splitRatio = next;
+    if (persist) localStorage.setItem("mdstudio.splitRatio", String(next));
+    if (!els.sourcePane) return;
+    if (state.mode === "split") {
+      els.sourcePane.style.flex = `0 0 ${next * 100}%`;
+      els.sourcePane.style.width = `${next * 100}%`;
+    } else {
+      els.sourcePane.style.removeProperty("flex");
+      els.sourcePane.style.removeProperty("width");
+    }
+    if (els.splitResizer) {
+      els.splitResizer.setAttribute("aria-valuenow", String(Math.round(next * 100)));
+      els.splitResizer.setAttribute("aria-valuetext", `${Math.round(next * 100)}% source`);
+    }
+  };
+
+  const setupSplitResizer = () => {
+    const resizer = els.splitResizer;
+    if (!resizer) return;
+    let dragging = false;
+    const updateFromPointer = (clientX) => {
+      const rect = els.sourcePane.parentElement.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      applySplitRatio((clientX - rect.left) / rect.width);
+    };
+    const start = (event) => {
+      if (state.mode !== "split" || event.button !== 0) return;
+      event.preventDefault();
+      dragging = true;
+      resizer.classList.add("dragging");
+      resizer.setPointerCapture(event.pointerId);
+      updateFromPointer(event.clientX);
+    };
+    const move = (event) => {
+      if (!dragging) return;
+      updateFromPointer(event.clientX);
+    };
+    const stop = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      resizer.classList.remove("dragging");
+      if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
+      applySplitRatio(state.splitRatio, true);
+    };
+    resizer.addEventListener("pointerdown", start);
+    resizer.addEventListener("pointermove", move);
+    resizer.addEventListener("pointerup", stop);
+    resizer.addEventListener("pointercancel", stop);
+    resizer.addEventListener("dblclick", () => applySplitRatio(0.44, true));
+    resizer.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      applySplitRatio(state.splitRatio + (event.key === "ArrowLeft" ? -0.02 : 0.02), true);
+    });
+    window.addEventListener("resize", () => {
+      if (state.mode === "split") applySplitRatio(state.splitRatio);
+    });
+    applySplitRatio(state.splitRatio);
+  };
+
   const setMode = async (mode, preserveScroll = false) => {
     if (!["source", "rendered", "split", "mdedit"].includes(mode)) return;
     if (state.mode === "mdedit" && mode !== "mdedit") {
@@ -1824,6 +1888,7 @@
     if (els.emojiBtn) els.emojiBtn.hidden = mode === "rendered";
     if (mode === "rendered" && els.emojiMenu) els.emojiMenu.hidden = true;
     app.dataset.mode = mode;
+    applySplitRatio(state.splitRatio);
     $$("#viewToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     if (mode === "source") {
       renderOutlineFromContent();
@@ -3619,6 +3684,7 @@
     initEditor();
     setupWidthDrag();
     setupPanelResize();
+    setupSplitResizer();
     applyPanelWidths();
     applyReadingPrefs();
     applySidebarState();
