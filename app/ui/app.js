@@ -131,7 +131,7 @@
     width: 880,
     preferredWidth: 880,
     splitRatio: Math.min(0.75, Math.max(0.25, Number(localStorage.getItem("mdstudio.splitRatio") || 0.44))),
-    diagram: { zoom: 1, base: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, previousFocus: null },
+    diagram: { zoom: 1, base: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0, originX: 0, originY: 0, previousFocus: null, markmap: false },
     mdeditActive: false,
     mdeditDirty: false,
     mdeditPrefix: "",
@@ -1544,6 +1544,8 @@
       maxWidth: 260,
     });
     const view = mm.Markmap.create(svg, { ...options, duration: 0, autoFit: false });
+    svg.__markmapView = view;
+    svg.__markmapZoom = view.zoom;
     await view.setData(root);
     await view.renderData();
     // Markmap's d3 zoom binds a double-click-to-zoom handler. In the inline
@@ -2172,12 +2174,20 @@
     const rect = viewport.getBoundingClientRect();
     const width = parseFloat(target.style.width) || target.getBoundingClientRect().width || 800;
     const height = parseFloat(target.style.height) || target.getBoundingClientRect().height || 600;
-    const base = Math.max(0.2, Math.min(3, (rect.width - 90) / width, (rect.height - 90) / height));
+    // The mind map is intentionally opened at a readable width instead of
+    // shrinking an 80+ node map to a few pixels to fit both dimensions.
+    const base = state.diagram.markmap
+      ? Math.max(0.35, Math.min(1.15, (rect.width - 72) / width))
+      : Math.max(0.2, Math.min(3, (rect.width - 90) / width, (rect.height - 90) / height));
     state.diagram.base = base;
     state.diagram.zoom = base;
     state.diagram.panX = 0;
     state.diagram.panY = 0;
     updateDiagramTransform();
+    const markmapSvg = $("#diagramTransform svg");
+    if (state.diagram.markmap && markmapSvg && window.d3 && markmapSvg.__markmapZoom) {
+      window.d3.select(markmapSvg).call(markmapSvg.__markmapZoom.transform, window.d3.zoomIdentity);
+    }
   };
 
   const setDiagramZoom = (zoom) => {
@@ -2189,6 +2199,8 @@
     const modal = $("#diagramModal");
     if (!modal || modal.hidden) return;
     modal.hidden = true;
+    modal.classList.remove("diagram-markmap-mode");
+    state.diagram.markmap = false;
     $("#diagramTransform").replaceChildren();
     const previous = state.diagram.previousFocus;
     if (previous && previous.focus) previous.focus();
@@ -2199,9 +2211,13 @@
     const transform = $("#diagramTransform");
     if (!modal || !transform || !target) return;
     if (target.classList && target.classList.contains("markmap") && target.dataset.markmapSource) {
+      state.diagram.markmap = true;
+      modal.classList.add("diagram-markmap-mode");
+      const hint = $("#diagramViewHint");
+      if (hint) hint.textContent = "Drag to pan · Scroll or pinch to zoom · Click a node to fold";
       const host = document.createElement("div");
       host.className = "diagram-markmap-host";
-      host.style.cssText = "display:flex;align-items:center;justify-content:center;width:100%;height:100%;";
+      host.style.cssText = "display:flex;align-items:flex-start;justify-content:center;width:100%;height:100%;";
       transform.replaceChildren(host);
       $("#diagramViewerTitle").textContent = title;
       state.diagram.previousFocus = document.activeElement;
@@ -2209,6 +2225,18 @@
       mountMarkmap(host, target.dataset.markmapSource, Math.max(640, Math.min(1200, window.innerWidth - 160)))
         .then(() => {
           fitDiagram();
+          const svg = host.querySelector("svg");
+          if (svg && window.d3) {
+            const syncMarkmapLabel = () => {
+              requestAnimationFrame(() => {
+                const t = window.d3.zoomTransform(svg);
+                const label = $("#diagramZoomReset");
+                if (label) label.textContent = `${Math.round(t.k * state.diagram.base * 100)}%`;
+              });
+            };
+            svg.addEventListener("wheel", syncMarkmapLabel, { passive: true });
+            svg.addEventListener("pointerup", syncMarkmapLabel);
+          }
           $("#diagramClose").focus();
         })
         .catch(() => {
@@ -2216,6 +2244,8 @@
         });
       return;
     }
+    state.diagram.markmap = false;
+    modal.classList.remove("diagram-markmap-mode");
     const isImage = target.tagName.toLowerCase() === "img";
     const viewBox = !isImage && target.viewBox ? target.viewBox.baseVal : null;
     const rect = target.getBoundingClientRect();
@@ -3288,7 +3318,12 @@
       if (event.target === $("#diagramModal")) closeDiagramViewer();
     });
     const diagramViewport = $("#diagramViewport");
+    const markmapFullscreenTarget = (event) => !!(event.target && event.target.closest && event.target.closest(".diagram-markmap-host"));
     diagramViewport.addEventListener("pointerdown", (event) => {
+      // The fullscreen markmap owns its own pan/zoom and node click handling.
+      // Capturing the pointer here would swallow node clicks and make the map
+      // appear read-only.
+      if (markmapFullscreenTarget(event)) return;
       if (event.button !== 0) return;
       const d = state.diagram;
       d.dragging = true;
@@ -3315,6 +3350,9 @@
     diagramViewport.addEventListener("pointercancel", endDiagramDrag);
     diagramViewport.addEventListener("dblclick", fitDiagram);
     diagramViewport.addEventListener("wheel", (event) => {
+      // Let markmap's d3 zoom receive wheel/trackpad events. The outer viewer
+      // zoom is only for images, Mermaid and Graphviz.
+      if (markmapFullscreenTarget(event)) return;
       event.preventDefault();
       const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
       setDiagramZoom(state.diagram.zoom * factor);

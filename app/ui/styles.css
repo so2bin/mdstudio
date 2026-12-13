@@ -1543,6 +1543,9 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
   touch-action: none;
 }
 .diagram-viewport.dragging { cursor: grabbing; }
+.diagram-modal.diagram-markmap-mode .diagram-viewport { cursor: default; }
+.diagram-markmap-host { touch-action: none; }
+.diagram-markmap-host svg { touch-action: none; overscroll-behavior: contain; }
 .diagram-transform {
   position: absolute;
   inset: 0;
