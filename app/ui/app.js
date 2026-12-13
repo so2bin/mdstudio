@@ -2177,7 +2177,7 @@
     // The mind map is intentionally opened at a readable width instead of
     // shrinking an 80+ node map to a few pixels to fit both dimensions.
     const base = state.diagram.markmap
-      ? Math.max(0.35, Math.min(1.15, (rect.width - 72) / width))
+      ? Math.max(0.35, Math.min(2.2, (rect.width - 72) / width))
       : Math.max(0.2, Math.min(3, (rect.width - 90) / width, (rect.height - 90) / height));
     state.diagram.base = base;
     state.diagram.zoom = base;

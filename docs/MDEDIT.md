@@ -1,6 +1,6 @@
 # Mdedit: in-place editing in the rendered view
 
-Status: **MVP shipped in v0.4.14**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
+Status: **MVP shipped in v0.4.15**. The editor is a bundled ProseMirror view that parses and serializes Markdown; Markdown remains the only persisted format.
 
 ## What ships now
 
