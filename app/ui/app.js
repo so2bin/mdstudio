@@ -1556,19 +1556,30 @@
     }, true);
     const group = svg.querySelector("g");
     if (!group) throw new Error("The mind map produced no content");
-    const svgRect = svg.getBoundingClientRect();
-    const box = group.getBoundingClientRect();
-    if (!box.width || !box.height) throw new Error("The mind map could not be measured");
+    // Measure in SVG user units. getBoundingClientRect() is in screen pixels and
+    // becomes wrong when .diagram-canvas svg { max-width:100% } scales the SVG
+    // down (for example on a smaller/high-DPI Windows display), which used to
+    // leave the mind map blank or clipped.
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    let box = null;
+    try { box = svg.getBBox(); } catch { /* fall back to the group */ }
+    if ((!box || !box.width || !box.height) && group) {
+      try { box = group.getBBox(); } catch { /* handled below */ }
+    }
+    if (!box || !box.width || !box.height) throw new Error("The mind map could not be measured");
     const pad = 12;
-    const x = box.left - svgRect.left - pad;
-    const y = box.top - svgRect.top - pad;
+    const x = box.x - pad;
+    const y = box.y - pad;
     const w = Math.ceil(box.width + pad * 2);
     const h = Math.ceil(box.height + pad * 2);
     svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
     svg.setAttribute("width", String(w));
     svg.setAttribute("height", String(h));
     svg.style.width = `${w}px`;
-    svg.style.height = `${h}px`;
+    // Let the intrinsic width/height ratio drive the rendered height. A fixed
+    // pixel height here makes CSS max-width scaling leave a large blank area
+    // and pushes the map out of view on smaller/high-DPI displays.
+    svg.style.height = "auto";
     return svg;
   };
 
