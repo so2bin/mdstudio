@@ -6,7 +6,7 @@
   <title>MD Studio</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
-  <link rel="stylesheet" href="styles.css?v=53">
+  <link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body>
   <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -297,9 +297,9 @@
           <button class="modal-btn" id="settingsShareTest" type="button">Test connection</button>
           <span class="settings-share-status" id="settingsShareStatus"></span>
         </div>
-        <details class="settings-advanced">
-          <summary>Upload token (optional)</summary>
-          <input id="settingsShareToken" class="modal-input" type="password" placeholder="Bearer token" autocomplete="off" aria-label="Upload token">
+        <details class="settings-advanced" open>
+          <summary>Upload token</summary>
+          <input id="settingsShareToken" class="modal-input" type="password" placeholder="Bearer token (required for private servers)" autocomplete="off" aria-label="Upload token">
         </details>
       </div>
       <div class="settings-group">
@@ -400,7 +400,7 @@
   <script src="vendor/prism/prism-makefile.min.js"></script>
   <script src="vendor/prism/prism-ini.min.js"></script>
   <script src="vendor/mdedit.js?v=27"></script>
-  <script src="app.js?v=54"></script>
+  <script src="app.js?v=55"></script>
 </body>
 </html>
 
