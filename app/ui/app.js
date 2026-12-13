@@ -2201,6 +2201,10 @@
     modal.hidden = true;
     modal.classList.remove("diagram-markmap-mode");
     state.diagram.markmap = false;
+    const oldSvg = $("#diagramTransform svg");
+    if (oldSvg && oldSvg.__markmapLabelObserver) oldSvg.__markmapLabelObserver.disconnect();
+    const hint = $("#diagramViewHint");
+    if (hint) hint.textContent = "Drag to pan · Scroll to zoom · Double-click to reset";
     $("#diagramTransform").replaceChildren();
     const previous = state.diagram.previousFocus;
     if (previous && previous.focus) previous.focus();
@@ -2227,15 +2231,22 @@
           fitDiagram();
           const svg = host.querySelector("svg");
           if (svg && window.d3) {
+            const content = svg.querySelector("g");
             const syncMarkmapLabel = () => {
-              requestAnimationFrame(() => {
-                const t = window.d3.zoomTransform(svg);
-                const label = $("#diagramZoomReset");
-                if (label) label.textContent = `${Math.round(t.k * state.diagram.base * 100)}%`;
-              });
+              const label = $("#diagramZoomReset");
+              if (!label || !content) return;
+              const match = /scale\(([^)]+)\)/.exec(content.getAttribute("transform") || "");
+              const k = match ? Number.parseFloat(match[1]) : 1;
+              if (Number.isFinite(k)) label.textContent = `${Math.round(k * state.diagram.base * 100)}%`;
             };
-            svg.addEventListener("wheel", syncMarkmapLabel, { passive: true });
+            svg.addEventListener("wheel", syncMarkmapLabel, { capture: true, passive: true });
             svg.addEventListener("pointerup", syncMarkmapLabel);
+            if (content && window.MutationObserver) {
+              const observer = new MutationObserver(syncMarkmapLabel);
+              observer.observe(content, { attributes: true, attributeFilter: ["transform"] });
+              svg.__markmapLabelObserver = observer;
+            }
+            syncMarkmapLabel();
           }
           $("#diagramClose").focus();
         })
@@ -2246,6 +2257,8 @@
     }
     state.diagram.markmap = false;
     modal.classList.remove("diagram-markmap-mode");
+    const hint = $("#diagramViewHint");
+    if (hint) hint.textContent = "Drag to pan · Scroll to zoom · Double-click to reset";
     const isImage = target.tagName.toLowerCase() === "img";
     const viewBox = !isImage && target.viewBox ? target.viewBox.baseVal : null;
     const rect = target.getBoundingClientRect();
