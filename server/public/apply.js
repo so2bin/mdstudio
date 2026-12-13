@@ -61,6 +61,7 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 403) throw new Error("邀请码不正确，或当前内测需要邀请码。");
+        if (response.status === 404) throw new Error("云空间服务正在部署中，请稍后再试。");
         if (response.status === 429) throw new Error("创建太频繁，请稍后再试。");
         throw new Error(data.error || "创建失败，请稍后再试。");
       }
