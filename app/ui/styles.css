@@ -674,6 +674,9 @@ button:focus-visible, input:focus-visible, [role="separator"]:focus-visible {
 .diagram-head .diagram-engine { margin-left: auto; color: var(--faint); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .diagram-canvas { display: flex; justify-content: center; padding: 17px 15px; overflow: auto; background: var(--paper-hi); }
 .diagram-canvas svg { max-width: 100%; height: auto; }
+.diagram-block-markmap { width: 100%; max-width: 100%; }
+.diagram-block-markmap .diagram-canvas { overflow-x: hidden; }
+.diagram-block-markmap .diagram-canvas svg { width: 100%; max-width: 100%; min-width: 0; }
 .diagram-error {
   margin: 0;
   padding: 14px 16px;
@@ -1325,6 +1328,12 @@ body.resizing-width * { user-select: none !important; cursor: col-resize !import
 .app[data-mode="split"] .diagram-canvas svg {
   min-width: 420px;
   max-width: none;
+}
+.app[data-mode="split"] .diagram-block-markmap .diagram-canvas { overflow-x: hidden; }
+.app[data-mode="split"] .diagram-block-markmap .diagram-canvas svg {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .outline {

@@ -1626,12 +1626,17 @@
           const width = Math.max(320, Math.min(880, (canvas.clientWidth || 720) - 30));
           if (token !== state.renderToken) return;
           const svg = await mountMarkmap(canvas, source, width);
-          const contentWidth = parseFloat(svg.style.width) || svg.getBoundingClientRect().width || width;
-          const cardWidth = Math.min(canvas.clientWidth || contentWidth + 34, contentWidth + 34);
-          figure.style.width = `${Math.ceil(cardWidth)}px`;
+          // A mind map is a reading surface, not a small inline figure. Let the
+          // card and the SVG use the full width of the article column.
+          figure.classList.add("diagram-block-markmap");
+          figure.style.width = "100%";
           figure.style.maxWidth = "100%";
-          figure.style.marginLeft = "auto";
-          figure.style.marginRight = "auto";
+          figure.style.marginLeft = "0";
+          figure.style.marginRight = "0";
+          svg.setAttribute("width", "100%");
+          svg.style.width = "100%";
+          svg.style.maxWidth = "100%";
+          svg.style.height = "auto";
         } else {
           const viz = new Viz();
           const svg = await viz.renderString(source, { engine: "dot" });
